@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>السكرتيرة الافتراضية الذكية — عرض مشروع التخرج</title>
+<style>
+  :root{
+    --ink:#14232e; --muted:#5d6f7c; --line:#dfe7ec; --bg:#eef3f6;
+    --brand:#0f766e; --brand2:#0e7490; --soft:#e6f6f4; --soft2:#e8f3f8;
+    --amber:#b45309; --amber-soft:#fdf3e3; --violet:#6d28d9; --violet-soft:#f1ebfd;
+    --red:#b91c1c; --red-soft:#fdecec; --green:#15803d; --green-soft:#e8f6ec;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#0b1720;overflow:hidden;font-family:"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif;color:var(--ink)}
+  #stage{position:fixed;inset:0;display:grid;place-items:center}
+  #deck{width:1280px;height:720px;position:relative;transform-origin:center center}
+  .slide{position:absolute;inset:0;background:#fff;border-radius:6px;padding:56px 72px 64px;display:none;flex-direction:column;overflow:hidden}
+  .slide.on{display:flex;animation:fade .35s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .slide::after{content:"";position:absolute;inset:auto 0 0 0;height:6px;background:linear-gradient(90deg,var(--brand2),var(--brand))}
+  .foot{position:absolute;bottom:18px;left:72px;right:72px;display:flex;justify-content:space-between;font-size:13px;color:#9aabb6}
+  h1{font-size:44px;margin:0;line-height:1.35}
+  h2{font-size:34px;margin:0 0 6px;color:var(--brand)}
+  .kicker{font-size:15px;color:var(--brand2);font-weight:700;letter-spacing:.5px;margin-bottom:4px}
+  .lead{font-size:20px;color:var(--muted);margin:4px 0 22px;line-height:1.7}
+  p,li{font-size:21px;line-height:1.75}
+  ul{margin:0;padding-inline-start:26px}
+  li{margin:6px 0}
+  li::marker{color:var(--brand)}
+  b.hl{color:var(--brand)}
+  .grow{flex:1;min-height:0}
+  .cols{display:grid;gap:22px}
+  .c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
+  .card{background:#f7fafb;border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+  .card h3{margin:0 0 6px;font-size:21px}
+  .card p{font-size:17px;margin:0;color:var(--muted);line-height:1.65}
+  .card .ic{font-size:30px;margin-bottom:6px}
+  .card.teal{background:var(--soft);border-color:#bfe7e1}.card.blue{background:var(--soft2);border-color:#c6e2ee}
+  .card.amber{background:var(--amber-soft);border-color:#f3d9ae}.card.violet{background:var(--violet-soft);border-color:#ddd0fa}
+  .card.red{background:var(--red-soft);border-color:#f4c7c7}.card.green{background:var(--green-soft);border-color:#c4e8cf}
+  .tag{display:inline-block;padding:3px 12px;border-radius:999px;background:var(--soft);color:var(--brand);font-weight:700;font-size:15px;margin:2px}
+  .num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;font-size:17px;flex:none}
+  /* ---------- cover ---------- */
+  .cover{background:linear-gradient(135deg,#0f766e 0%,#0e7490 60%,#155e75 100%);color:#fff;justify-content:center}
+  .cover::after{display:none}
+  .cover .uni{font-size:18px;opacity:.85;margin-bottom:26px}
+  .cover h1{font-size:46px;max-width:1000px}
+  .cover .sub{font-size:22px;opacity:.9;margin:16px 0 40px}
+  .people{display:grid;grid-template-columns:1.4fr 1fr;gap:28px;max-width:1000px}
+  .people .box{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);border-radius:16px;padding:16px 22px}
+  .people .box small{display:block;opacity:.75;font-size:15px;margin-bottom:6px}
+  .people .box div{font-size:21px;line-height:1.7}
+  .cover .year{position:absolute;bottom:34px;left:72px;opacity:.8;font-size:16px}
+  .logo-big{position:absolute;top:56px;left:72px;width:96px;height:96px;border-radius:26px;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:50px}
+  /* ---------- section divider ---------- */
+  .divider{background:linear-gradient(135deg,#0e7490,#0f766e);color:#fff;justify-content:center}
+  .divider::after{display:none}
+  .divider .big{font-size:120px;font-weight:800;opacity:.18;position:absolute;left:60px;bottom:10px}
+  .divider h1{font-size:56px}
+  .divider p{opacity:.9;font-size:23px;max-width:900px}
+  /* ---------- agenda ---------- */
+  .agenda{display:grid;grid-template-columns:1fr 1fr;gap:14px 36px;margin-top:10px}
+  .agenda div{display:flex;align-items:center;gap:14px;font-size:22px;padding:12px 16px;border-radius:14px;background:#f7fafb;border:1px solid var(--line)}
+  /* ---------- flow ---------- */
+  .flow{display:flex;align-items:stretch;gap:10px;flex-wrap:nowrap}
+  .flow .st{flex:1;background:#f7fafb;border:1px solid var(--line);border-radius:14px;padding:14px 12px;text-align:center;position:relative}
+  .flow .st .ic{font-size:28px}
+  .flow .st b{display:block;font-size:17px;margin:4px 0}
+  .flow .st span{font-size:14.5px;color:var(--muted);line-height:1.55;display:block}
+  .flow .ar{align-self:center;color:var(--brand);font-size:26px;font-weight:700}
+  .flow .st.k{background:var(--soft);border-color:#bfe7e1}
+  .flow .st.ai{background:var(--violet-soft);border-color:#ddd0fa}
+  .flow .st.db{background:var(--soft2);border-color:#c6e2ee}
+  .flow .st.out{background:var(--green-soft);border-color:#c4e8cf}
+  /* ---------- architecture ---------- */
+  .arch{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:20px;align-items:center;height:100%}
+  .layer{display:flex;flex-direction:column;gap:12px}
+  .node{border-radius:14px;padding:12px 14px;border:1px solid var(--line);background:#f7fafb;font-size:17px;display:flex;gap:10px;align-items:center}
+  .node .ic{font-size:24px}
+  .node small{display:block;color:var(--muted);font-size:13.5px}
+  .hub{background:linear-gradient(135deg,#0f766e,#0e7490);color:#fff;border-radius:22px;padding:22px;text-align:center;box-shadow:0 10px 30px rgba(15,118,110,.25)}
+  .hub h3{margin:0;font-size:30px}
+  .hub p{margin:6px 0 14px;font-size:16px;opacity:.9;line-height:1.6}
+  .hub .wfs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .hub .wfs div{background:rgba(255,255,255,.14);border-radius:10px;padding:8px;font-size:15px}
+  .lbl{font-size:14px;color:var(--muted);text-align:center;font-weight:700;margin-bottom:2px}
+  /* ---------- ERD ---------- */
+  .erd{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+  .ent{border:1px solid #c6e2ee;border-radius:12px;overflow:hidden;background:#fff}
+  .ent h4{margin:0;background:var(--brand2);color:#fff;font-size:17px;padding:8px 12px;display:flex;justify-content:space-between}
+  .ent h4 small{opacity:.8;font-weight:400}
+  .ent div{font-size:14.5px;padding:4px 12px;border-bottom:1px solid #eef3f6;color:#33444f}
+  .ent div:last-child{border-bottom:0}
+  .ent .pk{color:var(--amber);font-weight:700}.ent .fk{color:var(--violet)}
+  /* ---------- tables ---------- */
+  table.t{width:100%;border-collapse:collapse;font-size:17px}
+  table.t th{background:var(--soft);color:var(--brand);text-align:right;padding:9px 12px;font-size:16px}
+  table.t td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  /* ---------- chat example ---------- */
+  .bubble{border-radius:16px;padding:12px 16px;font-size:19px;line-height:1.7;max-width:100%}
+  .bubble.u{background:var(--brand);color:#fff;border-bottom-right-radius:4px}
+  .bubble.b{background:#f1f5f8;border-bottom-left-radius:4px}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:18px}
+  .kv span:nth-child(odd){color:var(--muted)}
+  .kv span:nth-child(even){font-weight:700}
+  /* ---------- screenshots ---------- */
+  .features .card{padding:12px 16px}.features .card .ic{font-size:24px;margin-bottom:2px}.features .card h3{font-size:19px;margin-bottom:2px}.features .card p{font-size:15.5px}
+  .shot{margin:0;flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+  .shot .frame{flex:1;min-height:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#f7fafb;display:grid;place-items:center;box-shadow:0 6px 24px rgba(16,24,40,.08)}
+  .shot .frame{position:relative}
+  .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+  .shot .ph{display:none;color:var(--muted);font-size:18px;text-align:center;line-height:1.8;padding:20px}
+  .shot.missing img{display:none}.shot.missing .ph{display:block}
+  .shot figcaption{font-size:17px;color:var(--muted);text-align:center}
+  /* ---------- nav ---------- */
+  #bar{position:fixed;bottom:0;right:0;height:4px;background:#14b8a6;transition:width .3s;z-index:5}
+  #hint{position:fixed;bottom:10px;left:14px;color:#6b8594;font-size:12px;z-index:5;font-family:Tahoma}
+  #nav{position:fixed;bottom:10px;right:14px;display:flex;gap:6px;z-index:5}
+  #nav button{background:rgba(255,255,255,.1);border:0;color:#cfe3ea;border-radius:8px;width:34px;height:30px;cursor:pointer;font-size:16px}
+  #nav button:hover{background:rgba(255,255,255,.2)}
+  @media print{
+    html,body{overflow:visible;background:#fff}
+    #stage{position:static;display:block}#deck{transform:none!important;width:auto;height:auto}
+    .slide{position:relative;display:flex!important;width:1280px;height:720px;page-break-after:always;border-radius:0;animation:none}
+    #bar,#hint,#nav{display:none}
+    @page{size:1280px 720px;margin:0}
+  }
+</style>
+</head>
+<body>
+<div id="stage"><div id="deck">
+
+<!-- ======================= 1. الغلاف ======================= -->
+<section class="slide cover">
+  <div class="logo-big">🩺</div>
+  <div class="uni">[اسم الجامعة] — [اسم الكلية] — [اسم القسم]<br>مشروع تخرج</div>
+  <h1>سكرتيرة افتراضية ذكية لإدارة المهام والمواعيد باستخدام فهم اللغة الطبيعية ووكلاء الذكاء الاصطناعي</h1>
+  <div class="sub">نظام آلي على N8N يفهم الكلام العادي وينفّذه بنموذج لغوي محلي عبر Ollama مع RAG</div>
+  <div class="people">
+    <div class="box"><small>إعداد الطلاب</small><div>[اسم الطالب الأول]<br>[اسم الطالب الثاني]<br>[اسم الطالب الثالث]</div></div>
+    <div class="box"><small>إشراف</small><div>الدكتور [اسم الدكتور المشرف]</div></div>
+  </div>
+  <div class="year">العام الدراسي 2025 – 2026</div>
+</section>
+
+<!-- ======================= 2. محاور العرض ======================= -->
+<section class="slide">
+  <div class="kicker">محاور العرض</div>
+  <h2>ماذا سنعرض اليوم؟</h2>
+  <div class="agenda">
+    <div><span class="num">1</span>المقدمة</div>
+    <div><span class="num">2</span>المشكلة والحل المقترح</div>
+    <div><span class="num">3</span>أهداف المشروع</div>
+    <div><span class="num">4</span>ميزات المشروع</div>
+    <div><span class="num">5</span>التقنيات والأدوات المستخدمة</div>
+    <div><span class="num">6</span>القسم التحليلي</div>
+    <div><span class="num">7</span>القسم العملي: كيف يعمل النظام</div>
+    <div><span class="num">8</span>لقطات من النظام</div>
+    <div><span class="num">9</span>التحديات والتطوير المستقبلي</div>
+    <div><span class="num">10</span>الخاتمة</div>
+  </div>
+</section>
+
+<!-- ======================= 3. مقدمة ======================= -->
+<section class="slide">
+  <div class="kicker">1 · المقدمة</div>
+  <h2>العمل المكتبي اليومي يستهلك وقتاً كبيراً</h2>
+  <p class="lead">في العيادات والمكاتب، يقضي الموظف جزءاً كبيراً من يومه في أعمال متكررة: حجز المواعيد، تسجيل المهام، تذكير الأطباء، والرد على الأسئلة نفسها، وفرز الأوراق الواردة.</p>
+  <div class="cols c3 grow" style="align-content:start">
+    <div class="card teal"><div class="ic">🤖</div><h3>الذكاء الاصطناعي</h3><p>النماذج اللغوية الحديثة أصبحت قادرة على فهم الكلام البشري العادي، بالفصحى والعامية، واستخراج المعلومات منه.</p></div>
+    <div class="card blue"><div class="ic">⚙️</div><h3>أتمتة سير العمل</h3><p>منصات الأتمتة مثل N8N تسمح بربط الأنظمة ببعضها وتنفيذ سلسلة من الخطوات تلقائياً بدون برمجة تطبيق كامل.</p></div>
+    <div class="card violet"><div class="ic">🔒</div><h3>التشغيل المحلي</h3><p>أصبح بالإمكان تشغيل نموذج لغوي على جهاز عادي بدون إنترنت، فتبقى بيانات المرضى داخل المؤسسة.</p></div>
+  </div>
+  <p style="margin-top:14px">💡 فكرة المشروع: <b class="hl">جمع هذه التقنيات الثلاث</b> في سكرتيرة آلية تدير العمل المكتبي بدون تدخل موظف.</p>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 4. المشكلة ======================= -->
+<section class="slide">
+  <div class="kicker">2 · المشكلة</div>
+  <h2>ما المشكلة التي نحلها؟</h2>
+  <div class="cols c2 grow" style="margin-top:16px;align-content:start">
+    <div class="card red"><div class="ic">⏳</div><h3>عبء العمل اليدوي</h3><p>كل موعد يحتاج: سؤال المريض، فتح الجدول، التأكد من وقت الطبيب، التسجيل، ثم التذكير. عمل متكرر يأخذ وقت الموظف.</p></div>
+    <div class="card red"><div class="ic">⚠️</div><h3>الأخطاء البشرية</h3><p>حجز موعدين في الوقت نفسه للطبيب، أو موعد خارج دوامه، أو نسيان تذكير، أو ضياع ورقة مهمة.</p></div>
+    <div class="card red"><div class="ic">🧩</div><h3>الأنظمة التقليدية صعبة</h3><p>برامج الحجز العادية تحتاج نماذج وقوائم وأزرار محددة، ولا تفهم طلباً مكتوباً بلغة عادية مثل «احجزي لأحمد بكرا العصر».</p></div>
+    <div class="card red"><div class="ic">☁️</div><h3>خصوصية البيانات</h3><p>المساعدات الذكية الجاهزة ترسل البيانات إلى خوادم خارجية، وهذا غير مقبول لبيانات المرضى الطبية.</p></div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 5. الحل ======================= -->
+<section class="slide">
+  <div class="kicker">2 · الحل المقترح</div>
+  <h2>سكرتيرة آلية تفهم الكلام وتنفّذه</h2>
+  <p class="lead">المستخدم يكتب أو يتكلم بلغة عادية، والنظام يفهم المطلوب وينفذه من البداية إلى النهاية تلقائياً.</p>
+  <div class="flow" style="margin-top:6px">
+    <div class="st k"><div class="ic">💬🎤📄</div><b>طلب بلغة عادية</b><span>نص مكتوب، أو صوت، أو ورقة مرفوعة</span></div>
+    <div class="ar">←</div>
+    <div class="st ai"><div class="ic">🧠</div><b>فهم الطلب</b><span>نموذج لغوي محلي يستخرج النية والتاريخ والوقت والأسماء</span></div>
+    <div class="ar">←</div>
+    <div class="st db"><div class="ic">✅</div><b>التحقق والتنفيذ</b><span>التأكد من التوفر، الحفظ في قاعدة البيانات، جدولة التذكير</span></div>
+    <div class="ar">←</div>
+    <div class="st out"><div class="ic">📨</div><b>الرد والإشعار</b><span>رسالة تأكيد فورية، وتذكير بالبريد في وقته</span></div>
+  </div>
+  <div class="cols c3" style="margin-top:26px">
+    <div class="card"><h3>⚙️ N8N</h3><p>العقل المنظِّم: يدير كل خطوات العمل.</p></div>
+    <div class="card"><h3>🦙 Ollama + RAG</h3><p>الفهم والإجابة، محلياً وبدون إنترنت.</p></div>
+    <div class="card"><h3>🗄️ قاعدة بيانات</h3><p>تحفظ المواعيد والمهام والأوراق.</p></div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 6. الأهداف ======================= -->
+<section class="slide">
+  <div class="kicker">3 · أهداف المشروع</div>
+  <h2>أهداف المشروع</h2>
+  <div class="cols c2 grow" style="margin-top:12px;align-content:start">
+    <ul>
+      <li>تطوير مساعد ذكي <b class="hl">يفهم اللغة الطبيعية</b> بالفصحى والعامية.</li>
+      <li>إدارة <b class="hl">المواعيد والمهام اليومية</b> بطريقة سهلة وفعالة.</li>
+      <li>تنفيذ الطلبات <b class="hl">آلياً بالكامل</b> عبر N8N بدون تدخل موظف.</li>
+      <li>توفير <b class="hl">تذكيرات وإشعارات</b> تلقائية للمواعيد والمهام.</li>
+    </ul>
+    <ul>
+      <li>استخدام تقنية <b class="hl">RAG</b> لتحسين دقة الإجابات واسترجاع المعلومات.</li>
+      <li><b class="hl">قراءة الأوراق</b> وتحديد محتواها وإيصالها إلى الجهة المناسبة.</li>
+      <li>الحفاظ على <b class="hl">الخصوصية</b> بتشغيل النموذج محلياً عبر Ollama.</li>
+      <li>بناء نظام <b class="hl">قابل للتطوير</b> وإضافة خدمات جديدة مستقبلاً.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 7. الميزات ======================= -->
+<section class="slide features">
+  <div class="kicker">4 · ميزات المشروع</div>
+  <h2>ماذا تستطيع السكرتيرة أن تفعل؟</h2>
+  <div class="cols c3 grow" style="margin-top:10px;align-content:start;gap:12px">
+    <div class="card teal"><div class="ic">📅</div><h3>المواعيد</h3><p>حجز، إلغاء، تعديل، مع منع التعارض واقتراح أقرب وقت متاح.</p></div>
+    <div class="card teal"><div class="ic">🕒</div><h3>الجدول والبحث</h3><p>«ما مواعيد اليوم؟» أو «الأوقات الفاضية عند دكتور الأسنان بكرا».</p></div>
+    <div class="card blue"><div class="ic">📝</div><h3>المهام</h3><p>تسجيل مهمة بأولويتها وموعدها، وعرضها، وتعليمها كمنجزة.</p></div>
+    <div class="card blue"><div class="ic">🔔</div><h3>التذكيرات</h3><p>تذكير الطبيب قبل موعده بساعة، وتذكيرات حسب الطلب، وجدول كل صباح.</p></div>
+    <div class="card violet"><div class="ic">🎤</div><h3>الإدخال الصوتي</h3><p>التكلم بدل الكتابة، والكلام يتحول إلى نص محلياً.</p></div>
+    <div class="card violet"><div class="ic">📄</div><h3>قراءة الأوراق</h3><p>يقرأ الورقة، يحدد نوعها والمريض، ويرسلها للقسم المختص.</p></div>
+    <div class="card amber"><div class="ic">📚</div><h3>الإجابة عن الأسئلة</h3><p>أسعار، دوام، تأمين، خدمات… من قاعدة معرفة العيادة عبر RAG.</p></div>
+    <div class="card green"><div class="ic">👨‍⚕️</div><h3>إدارة الأطباء</h3><p>إضافة الأطباء وتعديل أيام دوامهم وساعاته وحذفهم من صفحة خاصة.</p></div>
+    <div class="card amber"><div class="ic">🔒</div><h3>محلي بالكامل</h3><p>لا يخرج أي شيء من الجهاز، ولا يحتاج اشتراكاً بخدمات سحابية.</p></div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 8. فاصل التقنيات ======================= -->
+<section class="slide divider">
+  <div class="big">05</div>
+  <div class="kicker" style="color:#a7f3d0">القسم الخامس</div>
+  <h1>التقنيات والأدوات المستخدمة</h1>
+  <p>ما هي كل أداة، ولماذا اخترناها، وكيف تعمل داخل المشروع.</p>
+</section>
+
+<!-- ======================= 9. نظرة عامة على الأدوات ======================= -->
+<section class="slide">
+  <div class="kicker">5 · التقنيات والأدوات</div>
+  <h2>الأدوات المستخدمة في لمحة</h2>
+  <table class="t" style="margin-top:12px">
+    <tr><th style="width:24%">الأداة</th><th style="width:24%">الدور في المشروع</th><th>لماذا اخترناها</th></tr>
+    <tr><td><b>N8N</b></td><td>منصة الأتمتة وإدارة سير العمل</td><td>مرئية، مفتوحة المصدر، تعمل محلياً، وفيها عقد جاهزة للذكاء الاصطناعي وقواعد البيانات والبريد</td></tr>
+    <tr><td><b>Ollama + Qwen2.5 7B</b></td><td>النموذج اللغوي: فهم الطلب والإجابة</td><td>يعمل على الجهاز بدون إنترنت، ويدعم العربية جيداً</td></tr>
+    <tr><td><b>bge-m3 + Qdrant</b></td><td>RAG: تحويل المعرفة لمتجهات واسترجاعها</td><td>bge-m3 نموذج متعدد اللغات يفهم العربية، وQdrant قاعدة متجهات سريعة</td></tr>
+    <tr><td><b>Whisper</b></td><td>تحويل الكلام إلى نص</td><td>دقيق في العربية ويعمل محلياً</td></tr>
+    <tr><td><b>PostgreSQL</b></td><td>قاعدة البيانات</td><td>موثوقة، وتمنع حجز موعدين متداخلين على مستوى القاعدة نفسها</td></tr>
+    <tr><td><b>Mailpit / البريد</b></td><td>إرسال التذكيرات والأوراق</td><td>صندوق بريد محلي للعرض، ويمكن استبداله ببريد حقيقي</td></tr>
+    <tr><td><b>واجهة ويب</b></td><td>المحادثة والجدول ورفع الأوراق</td><td>بسيطة بالعربية، وتعمل من المتصفح مباشرة</td></tr>
+  </table>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 10. N8N ======================= -->
+<section class="slide">
+  <div class="kicker">5 · التقنيات والأدوات</div>
+  <h2>⚙️ N8N — العقل المنظِّم للنظام</h2>
+  <div class="cols c2 grow" style="margin-top:10px">
+    <div>
+      <p><b>ما هو؟</b> منصة مفتوحة المصدر لأتمتة سير العمل. يُبنى العمل فيها على شكل <b class="hl">عُقد (Nodes)</b> متصلة ببعضها، كل عقدة تنفذ خطوة واحدة.</p>
+      <p><b>كيف نستخدمه؟</b> كل وظيفة في السكرتيرة هي «سير عمل» في N8N: يستقبل الطلب، يرسله للنموذج اللغوي، يقرر حسب النية، يكتب في قاعدة البيانات، ثم يرد ويرسل البريد.</p>
+      <p><b>لماذا هو مهم؟</b> المنطق كله <b class="hl">مرئي</b>: يمكن مشاهدة كل طلب وهو يمر عقدة بعد عقدة، وتعديل أي خطوة بدون إعادة برمجة النظام.</p>
+    </div>
+    <div class="layer">
+      <div class="lbl">أنواع العقد التي استخدمناها</div>
+      <div class="node"><span class="ic">🌐</span><div>Webhook<small>استقبال الطلبات من الواجهة</small></div></div>
+      <div class="node"><span class="ic">🧠</span><div>عقد الذكاء الاصطناعي<small>النموذج اللغوي، المتجهات، الاسترجاع</small></div></div>
+      <div class="node"><span class="ic">🔀</span><div>Switch و IF<small>توجيه الطلب حسب النية واتخاذ القرار</small></div></div>
+      <div class="node"><span class="ic">🗄️</span><div>PostgreSQL<small>القراءة والكتابة في قاعدة البيانات</small></div></div>
+      <div class="node"><span class="ic">⏰</span><div>Schedule Trigger<small>التشغيل الدوري للتذكيرات</small></div></div>
+      <div class="node"><span class="ic">📧</span><div>Send Email و Extract from File<small>البريد وقراءة الملفات</small></div></div>
+    </div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 11. Ollama ======================= -->
+<section class="slide">
+  <div class="kicker">5 · التقنيات والأدوات</div>
+  <h2>🦙 Ollama والنموذج اللغوي Qwen2.5</h2>
+  <div class="cols c2 grow" style="margin-top:10px">
+    <div>
+      <p><b>Ollama:</b> برنامج يشغّل النماذج اللغوية الكبيرة <b class="hl">على الجهاز نفسه</b>، بدون إنترنت وبدون إرسال أي بيانات لخادم خارجي.</p>
+      <p><b>Qwen2.5 (7 مليار معامل):</b> نموذج لغوي مفتوح يدعم العربية، اخترناه لأنه متوازن بين الدقة والسرعة على حاسوب عادي.</p>
+      <p><b>ماذا يفعل في المشروع؟</b></p>
+      <ul>
+        <li>يحوّل الجملة العادية إلى <b class="hl">بيانات منظمة</b>: النية، الاسم، الطبيب، التاريخ، الوقت.</li>
+        <li>يصنّف الأوراق ويلخصها ويحدد القسم المسؤول.</li>
+        <li>يصيغ إجابات الأسئلة من المعلومات المسترجعة.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="card violet" style="margin-bottom:14px"><h3>🗣️ الجملة كما يكتبها المستخدم</h3><p style="font-size:19px;color:var(--ink)">«احجزي موعد للمريض أحمد محمد مع دكتور الأسنان يوم الأحد الساعة 10 صباحاً»</p></div>
+      <div style="text-align:center;font-size:30px;color:var(--brand)">↓</div>
+      <div class="card teal"><h3>📋 ما يستخرجه النموذج</h3>
+        <div class="kv" style="margin-top:8px">
+          <span>النية</span><span>حجز موعد جديد</span>
+          <span>المريض</span><span>أحمد محمد</span>
+          <span>الطبيب</span><span>د. سامر الخطيب (أسنان)</span>
+          <span>التاريخ</span><span>الأحد القادم</span>
+          <span>الوقت</span><span>10:00 صباحاً</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 12. NLP ======================= -->
+<section class="slide">
+  <div class="kicker">5 · التقنيات والأدوات</div>
+  <h2>🧠 فهم اللغة الطبيعية (NLP)</h2>
+  <p class="lead">المهمة: تحويل كلام حرّ وغير منظم إلى أمر محدد يمكن للنظام تنفيذه.</p>
+  <div class="cols c3" style="align-content:start">
+    <div class="card teal"><div class="ic">🎯</div><h3>استخراج النية</h3><p>ماذا يريد المستخدم؟ حجز، إلغاء، تعديل، عرض الجدول، أوقات متاحة، مهمة، تذكير، سؤال، أو تحية. (12 نية)</p></div>
+    <div class="card blue"><div class="ic">🏷️</div><h3>استخراج الكيانات</h3><p>اسم المريض، الطبيب أو الاختصاص، التاريخ، الوقت، نص المهمة، أولويتها، ومدة التذكير.</p></div>
+    <div class="card violet"><div class="ic">📆</div><h3>فهم الزمن</h3><p>«بكرا»، «الأحد الجاي»، «بعد ساعتين»، «4 العصر»… تتحول إلى تاريخ ووقت دقيقين.</p></div>
+  </div>
+  <div class="cols c2" style="margin-top:18px">
+    <div class="card"><h3>💬 يفهم الفصحى والعامية</h3><p>«ما هي مواعيد اليوم؟» و«شو عندي مواعيد اليوم؟» لهما نفس المعنى عند النظام.</p></div>
+    <div class="card"><h3>🔁 يكمل الطلب الناقص</h3><p>إذا نقصت معلومة يسأل عنها، ثم يدمج الجواب مع الطلب الأول: «بدي احجز لخالد عند د. عمر» ← «أي يوم وأي ساعة؟»</p></div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 13. RAG ======================= -->
+<section class="slide">
+  <div class="kicker">5 · التقنيات والأدوات</div>
+  <h2>📚 تقنية RAG — الاسترجاع المعزز للتوليد</h2>
+  <p class="lead">بدلاً من أن «يخمّن» النموذج الإجابة، نعطيه أولاً المعلومات الصحيحة من قاعدة معرفة العيادة، ثم يجيب بناءً عليها.</p>
+  <div class="lbl" style="text-align:right">① مرحلة بناء المعرفة (مرة واحدة)</div>
+  <div class="flow">
+    <div class="st db"><div class="ic">🗂️</div><b>مصادر المعرفة</b><span>الأطباء والأقسام من قاعدة البيانات + ملف معلومات العيادة</span></div>
+    <div class="ar">←</div>
+    <div class="st"><div class="ic">✂️</div><b>تقسيم</b><span>إلى مقاطع صغيرة</span></div>
+    <div class="ar">←</div>
+    <div class="st ai"><div class="ic">🔢</div><b>bge-m3</b><span>يحوّل كل مقطع إلى متجه رقمي يمثل معناه</span></div>
+    <div class="ar">←</div>
+    <div class="st k"><div class="ic">🧲</div><b>Qdrant</b><span>تخزين المتجهات</span></div>
+  </div>
+  <div class="lbl" style="text-align:right;margin-top:16px">② مرحلة الإجابة (عند كل سؤال)</div>
+  <div class="flow">
+    <div class="st k"><div class="ic">❓</div><b>السؤال</b><span>«كم سعر معاينة الاختصاص؟»</span></div>
+    <div class="ar">←</div>
+    <div class="st ai"><div class="ic">🔎</div><b>بحث بالمعنى</b><span>أقرب المقاطع للسؤال من Qdrant</span></div>
+    <div class="ar">←</div>
+    <div class="st ai"><div class="ic">🧠</div><b>النموذج اللغوي</b><span>يقرأ المقاطع ويصيغ الإجابة منها فقط</span></div>
+    <div class="ar">←</div>
+    <div class="st out"><div class="ic">✅</div><b>إجابة دقيقة</b><span>«75,000 ليرة سورية»</span></div>
+  </div>
+  <p style="font-size:18px;margin-top:12px;color:var(--muted)">نستخدم RAG أيضاً في <b>توجيه الأوراق</b>: يسترجع النظام قواعد التوجيه في العيادة قبل أن يقرر إلى أي قسم يرسل الورقة.</p>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 14. Whisper + Docs ======================= -->
+<section class="slide">
+  <div class="kicker">5 · التقنيات والأدوات</div>
+  <h2>🎤 تحويل الكلام إلى نص · 📄 قراءة المستندات</h2>
+  <div class="cols c2 grow" style="margin-top:12px">
+    <div class="card violet">
+      <div class="ic">🎤</div><h3>Whisper</h3>
+      <p style="color:var(--ink);font-size:18px">نموذج للتعرف على الكلام، يعمل على الجهاز ويدعم العربية.</p>
+      <ul style="margin-top:10px">
+        <li style="font-size:18px">تسجّل السكرتيرة صوتها من المتصفح.</li>
+        <li style="font-size:18px">يرسل N8N التسجيل إلى Whisper.</li>
+        <li style="font-size:18px">يعود النص ويُعامل تماماً مثل الطلب المكتوب.</li>
+      </ul>
+    </div>
+    <div class="card amber">
+      <div class="ic">📄</div><h3>قراءة الأوراق</h3>
+      <p style="color:var(--ink);font-size:18px">يقبل النظام ملفات PDF والنصوص والصور.</p>
+      <ul style="margin-top:10px">
+        <li style="font-size:18px"><b>PDF والنصوص:</b> يستخرج N8N النص مباشرة.</li>
+        <li style="font-size:18px"><b>الصور الممسوحة:</b> يقرؤها نموذج رؤية محلي.</li>
+        <li style="font-size:18px">يحدد النموذج النوع، العنوان، المريض، الملخص، الأهمية، والقسم.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 15. DB + Mail + UI ======================= -->
+<section class="slide">
+  <div class="kicker">5 · التقنيات والأدوات</div>
+  <h2>🗄️ قاعدة البيانات · 📧 البريد · 🖥️ الواجهة</h2>
+  <div class="cols c3 grow" style="margin-top:12px;align-content:start">
+    <div class="card blue"><div class="ic">🗄️</div><h3>PostgreSQL</h3><p>تحفظ الأطباء والمرضى والمواعيد والمهام والتذكيرات والأوراق وسجل المحادثات.<br><br>فيها <b>قيود ذكية</b>: ترفض حجز موعدين متداخلين للطبيب نفسه، وتتحقق من أيام الدوام وساعاته، وتقترح أقرب الأوقات الفارغة.<br><br>وفيها <b>مطابقة مرنة للأسماء العربية</b>: «أحمد» = «احمد»، و«ة» = «ه».</p></div>
+    <div class="card green"><div class="ic">📧</div><h3>البريد الإلكتروني</h3><p>ترسل السكرتيرة عبره:<br>• تذكيراً للطبيب قبل موعده بساعة.<br>• تذكيرات المهام والطلبات.<br>• جدول اليوم لكل طبيب صباحاً.<br>• الأوراق للأقسام مع الملف الأصلي مرفقاً.<br><br>في العرض نستخدم <b>Mailpit</b>، وهو صندوق بريد محلي يُظهر الرسائل في المتصفح.</p></div>
+    <div class="card teal"><div class="ic">🖥️</div><h3>واجهة الويب</h3><p>صفحة عربية بسيطة فيها:<br>• محادثة مع السكرتيرة.<br>• زر ميكروفون للتسجيل الصوتي.<br>• زر لرفع الأوراق.<br>• جدول المواعيد والمهام والتذكيرات والأوراق يتحدث مباشرة.<br>• صفحة <b>الأطباء</b> للإضافة والتعديل والحذف.<br>• تحت كل رد: <b>«ما فهمته السكرتيرة»</b>.</p></div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 16. فاصل التحليلي ======================= -->
+<section class="slide divider">
+  <div class="big">06</div>
+  <div class="kicker" style="color:#a7f3d0">القسم السادس</div>
+  <h1>القسم التحليلي</h1>
+  <p>المتطلبات، الفاعلون وحالات الاستخدام، معمارية النظام، وتصميم قاعدة البيانات.</p>
+</section>
+
+<!-- ======================= 17. المتطلبات الوظيفية ======================= -->
+<section class="slide">
+  <div class="kicker">6 · القسم التحليلي</div>
+  <h2>المتطلبات الوظيفية</h2>
+  <div class="cols c2 grow" style="margin-top:8px">
+    <ul>
+      <li>استقبال الطلب نصاً أو صوتاً أو ملفاً.</li>
+      <li>استخراج النية والتاريخ والوقت ونوع الطلب.</li>
+      <li>حجز موعد بعد التحقق من دوام الطبيب وعدم التعارض.</li>
+      <li>إلغاء موعد وتعديله، مع تحديث التذكير المرتبط.</li>
+      <li>عرض جدول يوم معين أو مواعيد مريض أو طبيب.</li>
+      <li>عرض الأوقات المتاحة عند طبيب في يوم محدد.</li>
+    </ul>
+    <ul>
+      <li>تسجيل المهام وعرضها وإنهاؤها.</li>
+      <li>ضبط تذكير بوقت محدد أو بعد مدة.</li>
+      <li>إرسال التذكيرات تلقائياً عند حلول وقتها.</li>
+      <li>الإجابة عن أسئلة العيادة من قاعدة المعرفة.</li>
+      <li>قراءة الورقة وتصنيفها وأرشفتها وإرسالها للقسم.</li>
+      <li>سؤال المستخدم عن المعلومة الناقصة وإكمال الطلب.</li>
+      <li>إضافة الأطباء وتعديلهم وحذفهم من صفحة خاصة.</li>
+    </ul>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 18. غير الوظيفية ======================= -->
+<section class="slide">
+  <div class="kicker">6 · القسم التحليلي</div>
+  <h2>المتطلبات غير الوظيفية</h2>
+  <div class="cols c3 grow" style="margin-top:12px;align-content:start">
+    <div class="card violet"><div class="ic">🔒</div><h3>الخصوصية</h3><p>كل المعالجة على الجهاز المحلي، ولا تُرسل بيانات المرضى لأي خدمة خارجية.</p></div>
+    <div class="card teal"><div class="ic">🎯</div><h3>الموثوقية</h3><p>لا يُنفذ أي حجز إلا بعد التحقق منه في قاعدة البيانات، حتى لو أخطأ النموذج اللغوي.</p></div>
+    <div class="card blue"><div class="ic">🙂</div><h3>سهولة الاستخدام</h3><p>بدون تدريب: يكفي أن يكتب المستخدم كما يتكلم عادة.</p></div>
+    <div class="card amber"><div class="ic">🧩</div><h3>قابلية التوسع</h3><p>إضافة خدمة جديدة = إضافة فرع جديد في سير العمل على N8N.</p></div>
+    <div class="card green"><div class="ic">👁️</div><h3>الشفافية</h3><p>كل تنفيذ مسجل في N8N، ويمكن تتبع كل خطوة وكل قرار.</p></div>
+    <div class="card"><div class="ic">💸</div><h3>التكلفة</h3><p>كل الأدوات مجانية ومفتوحة المصدر، ولا اشتراكات شهرية.</p></div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 19. حالات الاستخدام ======================= -->
+<section class="slide">
+  <div class="kicker">6 · القسم التحليلي</div>
+  <h2>الفاعلون وحالات الاستخدام</h2>
+  <div style="display:grid;grid-template-columns:200px 1fr 200px;gap:24px;align-items:center;margin-top:14px" class="grow">
+    <div class="layer">
+      <div class="node" style="flex-direction:column;text-align:center"><span class="ic" style="font-size:44px">👩‍💼</span><div><b>السكرتيرة / الموظف</b><small>المستخدم الأساسي</small></div></div>
+    </div>
+    <div style="border:2px dashed #bfd3dc;border-radius:26px;padding:18px 22px;position:relative">
+      <div class="lbl" style="position:absolute;top:-12px;right:24px;background:#fff;padding:0 10px">نظام السكرتيرة الذكية</div>
+      <div class="cols c2" style="gap:10px">
+        <span class="tag" style="font-size:17px;padding:8px 14px;text-align:center">حجز / إلغاء / تعديل موعد</span>
+        <span class="tag" style="font-size:17px;padding:8px 14px;text-align:center">عرض الجدول والأوقات المتاحة</span>
+        <span class="tag" style="font-size:17px;padding:8px 14px;text-align:center">إدارة المهام</span>
+        <span class="tag" style="font-size:17px;padding:8px 14px;text-align:center">ضبط تذكير</span>
+        <span class="tag" style="font-size:17px;padding:8px 14px;text-align:center">سؤال عن العيادة</span>
+        <span class="tag" style="font-size:17px;padding:8px 14px;text-align:center">رفع ورقة لتوجيهها</span>
+        <span class="tag" style="font-size:17px;padding:8px 14px;text-align:center">إدارة الأطباء</span>
+        <span class="tag" style="font-size:17px;padding:8px 14px;text-align:center">التحدث بالصوت</span>
+        <span class="tag" style="font-size:17px;padding:8px 14px;text-align:center;background:var(--green-soft);color:var(--green)">إرسال التذكيرات تلقائياً</span>
+        <span class="tag" style="font-size:17px;padding:8px 14px;text-align:center;background:var(--green-soft);color:var(--green)">إرسال جدول الصباح</span>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="node" style="flex-direction:column;text-align:center"><span class="ic" style="font-size:40px">👨‍⚕️</span><div><b>الطبيب</b><small>يستقبل التذكيرات وجدول اليوم</small></div></div>
+      <div class="node" style="flex-direction:column;text-align:center"><span class="ic" style="font-size:40px">🏢</span><div><b>أقسام العيادة</b><small>تستقبل الأوراق الموجهة إليها</small></div></div>
+      <div class="node" style="flex-direction:column;text-align:center"><span class="ic" style="font-size:40px">⏰</span><div><b>المؤقت الزمني</b><small>يشغّل المهام الدورية</small></div></div>
+    </div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 20. المعمارية ======================= -->
+<section class="slide">
+  <div class="kicker">6 · القسم التحليلي</div>
+  <h2>معمارية النظام</h2>
+  <div class="arch grow" style="margin-top:8px">
+    <div class="layer">
+      <div class="lbl">طبقة الإدخال</div>
+      <div class="node"><span class="ic">💬</span><div>نص مكتوب<small>من واجهة المحادثة</small></div></div>
+      <div class="node"><span class="ic">🎤</span><div>تسجيل صوتي<small>يتحول لنص عبر Whisper</small></div></div>
+      <div class="node"><span class="ic">📄</span><div>ورقة مرفوعة<small>PDF أو صورة أو نص</small></div></div>
+      <div class="node"><span class="ic">⏰</span><div>مؤقت زمني<small>كل دقيقة / كل صباح</small></div></div>
+    </div>
+    <div class="hub">
+      <h3>⚙️ N8N</h3>
+      <p>محرك التنسيق: يستقبل كل الطلبات، ويستدعي الذكاء الاصطناعي، ويقرر، وينفذ</p>
+      <div class="wfs">
+        <div>① فهم الطلب وتنفيذه</div><div>② التذكيرات التلقائية</div>
+        <div>③ قراءة الأوراق وتوجيهها</div><div>④ بناء قاعدة المعرفة</div>
+        <div>⑤ الواجهة والجدول والصوت</div><div>⑥ إدارة الأطباء</div>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="lbl">الخدمات المحلية</div>
+      <div class="node"><span class="ic">🦙</span><div>Ollama · Qwen2.5<small>الفهم والتصنيف والإجابة</small></div></div>
+      <div class="node"><span class="ic">🧲</span><div>Qdrant · bge-m3<small>قاعدة المعرفة (RAG)</small></div></div>
+      <div class="node"><span class="ic">🗄️</span><div>PostgreSQL<small>البيانات والقيود</small></div></div>
+      <div class="node"><span class="ic">📧</span><div>البريد (SMTP)<small>التذكيرات والأوراق</small></div></div>
+    </div>
+  </div>
+  <p style="text-align:center;font-size:17px;color:var(--muted);margin:10px 0 0">🔒 كل المكونات تعمل على الجهاز نفسه، ولا يوجد أي اتصال بخدمة سحابية.</p>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 21. قاعدة البيانات ======================= -->
+<section class="slide">
+  <div class="kicker">6 · القسم التحليلي</div>
+  <h2>تصميم قاعدة البيانات</h2>
+  <p class="lead" style="margin-bottom:14px">ثمانية جداول. <span style="color:var(--amber)">● مفتاح أساسي</span> &nbsp; <span style="color:var(--violet)">● مفتاح أجنبي</span></p>
+  <div class="erd">
+    <div class="ent"><h4>الأطباء <small>doctors</small></h4><div class="pk">المعرّف</div><div>الاسم · الاختصاص</div><div>الكلمات الدالة</div><div>أيام وساعات الدوام</div><div>مدة الموعد · البريد · نشط</div></div>
+    <div class="ent"><h4>المرضى <small>patients</small></h4><div class="pk">المعرّف</div><div>الاسم الكامل</div><div>الهاتف</div><div>تاريخ فتح الملف</div></div>
+    <div class="ent"><h4>المواعيد <small>appointments</small></h4><div class="pk">المعرّف</div><div class="fk">المريض · الطبيب</div><div>البداية · النهاية</div><div>الحالة</div><div>الطلب الأصلي بالكلام</div></div>
+    <div class="ent"><h4>التذكيرات <small>reminders</small></h4><div class="pk">المعرّف</div><div>النص · وقت التذكير</div><div>المستلم</div><div class="fk">الموعد · المهمة</div><div>وقت الإرسال</div></div>
+    <div class="ent"><h4>المهام <small>tasks</small></h4><div class="pk">المعرّف</div><div>العنوان · الأولوية</div><div>الاستحقاق · الحالة</div></div>
+    <div class="ent"><h4>الأقسام <small>departments</small></h4><div class="pk">المعرّف</div><div>الاسم · الرمز · البريد</div><div>أنواع الأوراق التي يستقبلها</div></div>
+    <div class="ent"><h4>الأوراق <small>documents</small></h4><div class="pk">المعرّف</div><div>الملف · النوع · العنوان</div><div>الملخص · المريض</div><div class="fk">القسم</div><div>النص المستخرج</div></div>
+    <div class="ent"><h4>سجل المحادثة <small>chat_log</small></h4><div class="pk">المعرّف</div><div>الجلسة · الطلب · الرد</div><div>النية · ما استُخرج</div><div>زمن المعالجة</div></div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 22. فاصل العملي ======================= -->
+<section class="slide divider">
+  <div class="big">07</div>
+  <div class="kicker" style="color:#a7f3d0">القسم السابع</div>
+  <h1>القسم العملي: كيف يعمل النظام</h1>
+  <p>نتتبع الطلب خطوة بخطوة داخل N8N، من لحظة كتابته حتى تنفيذه.</p>
+</section>
+
+
+<!-- ======================= كيف يعمل المشروع ======================= -->
+<section class="slide">
+  <div class="kicker">7 · القسم العملي</div>
+  <h2>كيف يعمل المشروع؟ يوم عمل مع السكرتيرة</h2>
+  <div class="cols c3 grow" style="margin-top:12px;align-content:start;gap:16px">
+    <div class="card teal"><div class="ic">▶️</div><h3>1. التشغيل</h3><p>ملف تشغيل واحد يشغّل كل الخدمات على الجهاز: N8N، النموذج اللغوي، قاعدة البيانات، قاعدة المعرفة، الصوت، والبريد. ثم تفتح الواجهة.</p></div>
+    <div class="card green"><div class="ic">👨‍⚕️</div><h3>2. تجهيز الأطباء</h3><p>من صفحة الأطباء تُضاف أسماء الأطباء واختصاصاتهم وأيام دوامهم وساعاته ومدة الموعد، ويتعرّف عليهم النظام فوراً.</p></div>
+    <div class="card blue"><div class="ic">💬</div><h3>3. الطلب بلغة عادية</h3><p>تكتب السكرتيرة أو تتكلم: «احجزي لأحمد عند دكتور الأسنان بكرا الساعة 10».</p></div>
+    <div class="card violet"><div class="ic">🧠</div><h3>4. الفهم والتنفيذ</h3><p>يفهم النظام المطلوب، يتحقق من التوفر، يحفظ الموعد، ويظهر فوراً في الجدول مع رسالة تأكيد.</p></div>
+    <div class="card amber"><div class="ic">🔔</div><h3>5. التذكير تلقائياً</h3><p>قبل الموعد بساعة يصل بريد للطبيب، وكل صباح يصله جدول يومه، دون أن يضغط أحد أي زر.</p></div>
+    <div class="card red"><div class="ic">📄</div><h3>6. الأوراق الواردة</h3><p>تُرفع الورقة فيقرؤها النظام، ويحدد نوعها والمريض، ويرسلها للقسم المختص ويؤرشفها.</p></div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= جولة في الواجهة ======================= -->
+<section class="slide">
+  <div class="kicker">7 · القسم العملي</div>
+  <h2>جولة في واجهة السكرتيرة</h2>
+  <div class="cols c2 grow" style="margin-top:8px;gap:26px">
+    <figure class="shot"><div class="frame"><img src="screens/01_app.png" alt="" onerror="this.closest('.shot').classList.add('missing')"><div class="ph">screens/01_app.png</div></div></figure>
+    <div>
+      <ul>
+        <li style="font-size:18px"><b>الشريط العلوي:</b> التنقل بين «المحادثة والجدول» و«الأطباء».</li>
+        <li style="font-size:18px"><b>المحادثة:</b> مربع الكتابة، زر 🎤 للتكلم، زر 📎 لرفع ورقة، وأمثلة جاهزة بنقرة.</li>
+        <li style="font-size:18px"><b>«ما فهمته السكرتيرة»:</b> تحت كل رد، يعرض النية والحقول المستخرجة وزمن المعالجة.</li>
+        <li style="font-size:18px"><b>لوحة الجدول:</b> اختيار اليوم، وأرقام سريعة للمواعيد والمهام والتذكيرات والأوراق.</li>
+        <li style="font-size:18px"><b>أربعة تبويبات:</b> المواعيد مرتبة بالوقت، المهام، التذكيرات وحالتها، والأوراق ووجهتها.</li>
+        <li style="font-size:18px"><b>تحديث مباشر:</b> كل ما تنفذه السكرتيرة يظهر فوراً ويُميَّز باللون.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 23. سير العمل الرئيسي ======================= -->
+<section class="slide">
+  <div class="kicker">7 · القسم العملي</div>
+  <h2>سير العمل الرئيسي: من الجملة إلى التنفيذ</h2>
+  <div class="flow" style="margin-top:22px">
+    <div class="st k"><div class="ic">🌐</div><b>1. الاستقبال</b><span>يصل الطلب من الواجهة إلى N8N</span></div>
+    <div class="ar">←</div>
+    <div class="st db"><div class="ic">📋</div><b>2. السياق</b><span>قائمة الأطباء، تقويم الأيام القادمة، آخر رسالة في المحادثة</span></div>
+    <div class="ar">←</div>
+    <div class="st ai"><div class="ic">🧠</div><b>3. الفهم</b><span>النموذج اللغوي يستخرج النية والحقول</span></div>
+    <div class="ar">←</div>
+    <div class="st"><div class="ic">🛡️</div><b>4. التحقق</b><span>تصحيح التاريخ والوقت، وكشف المعلومات الناقصة</span></div>
+  </div>
+  <div style="text-align:left;font-size:28px;color:var(--brand);margin:6px 60px">↓</div>
+  <div class="flow">
+    <div class="st out"><div class="ic">📨</div><b>8. الرد</b><span>رسالة تأكيد للمستخدم وتحديث الجدول</span></div>
+    <div class="ar">→</div>
+    <div class="st db"><div class="ic">💾</div><b>7. التسجيل</b><span>حفظ المحادثة وما فُهم منها</span></div>
+    <div class="ar">→</div>
+    <div class="st db"><div class="ic">⚡</div><b>6. التنفيذ</b><span>العملية المناسبة في قاعدة البيانات</span></div>
+    <div class="ar">→</div>
+    <div class="st"><div class="ic">🔀</div><b>5. التوجيه</b><span>عقدة Switch ترسل الطلب لفرع النية المناسبة (12 فرعاً)</span></div>
+  </div>
+  <p style="font-size:18px;color:var(--muted);margin-top:18px">⚖️ مبدأ مهم: <b style="color:var(--ink)">النموذج اللغوي يفهم فقط، وقاعدة البيانات تقرر.</b> لا يُحجز أي موعد بناءً على كلام النموذج وحده، بل بعد التحقق الفعلي.</p>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 24. مثال الحجز ======================= -->
+<section class="slide">
+  <div class="kicker">7 · القسم العملي</div>
+  <h2>مثال: حجز موعد</h2>
+  <div class="cols c2 grow" style="margin-top:10px">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div class="bubble u">احجزي موعد للمريض أحمد محمد مع دكتور الأسنان يوم الأحد الساعة 10 صباحاً</div>
+      <div class="card" style="padding:14px 18px"><div class="lbl" style="text-align:right">ما فهمته السكرتيرة</div>
+        <div class="kv" style="margin-top:6px">
+          <span>النية</span><span>حجز موعد</span><span>المريض</span><span>أحمد محمد</span>
+          <span>الطبيب</span><span>د. سامر الخطيب</span><span>اليوم</span><span>الأحد القادم</span><span>الساعة</span><span>10:00</span>
+        </div></div>
+      <div class="bubble b">✅ تم حجز موعد للمريض أحمد محمد مع د. سامر الخطيب (طب الأسنان) يوم الأحد الساعة 10:00 صباحاً.<br>🔔 سيصل تذكير بالبريد للطبيب الساعة 9:00.</div>
+    </div>
+    <div>
+      <div class="lbl" style="text-align:right">ما يحدث داخل N8N</div>
+      <ul style="margin-top:6px">
+        <li style="font-size:19px">«دكتور الأسنان» ← يُطابق مع <b>د. سامر الخطيب</b> من قائمة الأطباء.</li>
+        <li style="font-size:19px">«يوم الأحد» ← يُحوّل إلى تاريخ الأحد القادم من التقويم.</li>
+        <li style="font-size:19px">التحقق: هل يداوم الطبيب يوم الأحد؟ هل الساعة 10 ضمن دوامه؟ هل الوقت فارغ؟</li>
+        <li style="font-size:19px">المريض موجود؟ وإلا يُفتح له ملف جديد تلقائياً.</li>
+        <li style="font-size:19px">يُحفظ الموعد، ويُجدول تذكير قبل الموعد بساعة.</li>
+        <li style="font-size:19px">يُكتب الرد ويظهر الموعد فوراً في جدول الواجهة.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 25. التعارض ======================= -->
+<section class="slide">
+  <div class="kicker">7 · القسم العملي</div>
+  <h2>التحقق من التوفر ومعالجة التعارض</h2>
+  <div class="cols c2 grow" style="margin-top:12px">
+    <div>
+      <p>قبل أي حجز، يسأل N8N قاعدة البيانات ويحصل على أحد الأجوبة:</p>
+      <table class="t">
+        <tr><th>الحالة</th><th>رد السكرتيرة</th></tr>
+        <tr><td>✅ الوقت متاح</td><td>يُحجز الموعد مباشرة</td></tr>
+        <tr><td>⛔ الوقت محجوز</td><td>«محجوز للمريض فلان، أقرب الأوقات المتاحة: …»</td></tr>
+        <tr><td>📅 يوم عطلة الطبيب</td><td>«لا يداوم يوم الجمعة، أيام دوامه: …» مع أوقات أقرب يوم عمل</td></tr>
+        <tr><td>🕘 خارج الدوام</td><td>«خارج دوام الطبيب (10:00 – 4:00)» مع اقتراحات</td></tr>
+        <tr><td>⏪ وقت مضى</td><td>«هذا الوقت قد مضى»</td></tr>
+      </table>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="bubble u">احجزي لسارة علي عند دكتور الأسنان الأحد الساعة 10</div>
+      <div class="bubble b">⚠️ هذا الوقت محجوز مسبقاً عند د. سامر الخطيب للمريض أحمد محمد.<br>أقرب الأوقات المتاحة في نفس اليوم: 9:30، 10:30، 9:00، 11:00 صباحاً.<br>هل أحجز أحدها؟</div>
+      <div class="card green"><p style="color:var(--ink)">🛡️ حماية مزدوجة: حتى لو وصل طلبان في اللحظة نفسها، ترفض قاعدة البيانات الموعد المتداخل بقيد داخلي.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 26. التذكيرات ======================= -->
+<section class="slide">
+  <div class="kicker">7 · القسم العملي</div>
+  <h2>التذكيرات التلقائية</h2>
+  <p class="lead">سير عمل مستقل في N8N يعمل وحده في الخلفية بدون أي تدخل.</p>
+  <div class="lbl" style="text-align:right">كل دقيقة</div>
+  <div class="flow">
+    <div class="st k"><div class="ic">⏰</div><b>المؤقت</b><span>يعمل كل دقيقة</span></div><div class="ar">←</div>
+    <div class="st db"><div class="ic">🔎</div><b>البحث</b><span>التذكيرات التي حان وقتها ولم تُرسل</span></div><div class="ar">←</div>
+    <div class="st out"><div class="ic">📧</div><b>الإرسال</b><span>بريد منسق بالعربية للمستلم</span></div><div class="ar">←</div>
+    <div class="st db"><div class="ic">✔️</div><b>التعليم</b><span>تُعلّم كمُرسلة فلا تتكرر</span></div>
+  </div>
+  <div class="lbl" style="text-align:right;margin-top:16px">كل صباح الساعة 8:00</div>
+  <div class="flow">
+    <div class="st k"><div class="ic">🌅</div><b>المؤقت</b><span>يعمل يومياً</span></div><div class="ar">←</div>
+    <div class="st db"><div class="ic">📅</div><b>جدول اليوم</b><span>مواعيد كل طبيب مرتبة حسب الوقت</span></div><div class="ar">←</div>
+    <div class="st out"><div class="ic">📧</div><b>الإرسال</b><span>كل طبيب يستلم جدوله</span></div>
+  </div>
+  <p style="font-size:18px;color:var(--muted);margin-top:14px">مصادر التذكيرات: حجز موعد (تلقائي قبل ساعة) · مهمة لها موعد · طلب مباشر مثل «ذكّريني بعد ساعتين أتصل بالمختبر». وعند إلغاء موعد أو تعديله يُحذف تذكيره أو يُحدّث.</p>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 27. الأوراق ======================= -->
+<section class="slide">
+  <div class="kicker">7 · القسم العملي</div>
+  <h2>قراءة الورقة وإيصالها إلى الجهة المناسبة</h2>
+  <div class="flow" style="margin-top:16px">
+    <div class="st k"><div class="ic">📤</div><b>الرفع</b><span>PDF أو صورة أو نص</span></div><div class="ar">←</div>
+    <div class="st"><div class="ic">🔤</div><b>استخراج النص</b><span>حسب نوع الملف</span></div><div class="ar">←</div>
+    <div class="st ai"><div class="ic">📚</div><b>RAG</b><span>استرجاع قواعد التوجيه</span></div><div class="ar">←</div>
+    <div class="st ai"><div class="ic">🧠</div><b>الفهم</b><span>النوع، المريض، الملخص، القسم، الأهمية</span></div><div class="ar">←</div>
+    <div class="st db"><div class="ic">🗃️</div><b>الأرشفة</b><span>حفظ في قاعدة البيانات</span></div><div class="ar">←</div>
+    <div class="st out"><div class="ic">📨</div><b>الإرسال</b><span>بريد للقسم مع الملف</span></div>
+  </div>
+  <table class="t" style="margin-top:22px">
+    <tr><th>الورقة</th><th>ما يحدده النظام</th><th>الجهة</th></tr>
+    <tr><td>📄 نتيجة تحليل دم</td><td>نتيجة تحليل · المريض خالد إبراهيم · قيم مرتفعة ← عاجلة</td><td>المختبر</td></tr>
+    <tr><td>📄 مطالبة تأمين وفاتورة</td><td>مطالبة تأمين · المريضة سارة علي · المبلغ</td><td>المحاسبة</td></tr>
+    <tr><td>📄 إحالة من مشفى</td><td>إحالة طبية · المريض أحمد محمد · يحتاج فتح ملف</td><td>الاستقبال والسجلات</td></tr>
+    <tr><td>📄 شكوى / طلب إجازة</td><td>مراسلة إدارية</td><td>الإدارة</td></tr>
+  </table>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 28. الصوت والأسئلة ======================= -->
+<section class="slide">
+  <div class="kicker">7 · القسم العملي</div>
+  <h2>الإدخال الصوتي والإجابة عن الأسئلة</h2>
+  <div class="cols c2 grow" style="margin-top:14px">
+    <div class="card violet">
+      <h3>🎤 مسار الصوت</h3>
+      <ul style="margin-top:8px">
+        <li style="font-size:18px">الضغط على زر الميكروفون والتكلم.</li>
+        <li style="font-size:18px">المتصفح يجهّز التسجيل ويرسله إلى N8N.</li>
+        <li style="font-size:18px">N8N يرسله إلى Whisper المحلي فيعود نصاً عربياً.</li>
+        <li style="font-size:18px">يظهر النص في المحادثة مع علامة «صوت ← نص».</li>
+        <li style="font-size:18px">يكمل الطلب نفس مسار النص المكتوب تماماً.</li>
+      </ul>
+    </div>
+    <div class="card amber">
+      <h3>📚 مسار السؤال (RAG)</h3>
+      <div class="bubble u" style="margin:10px 0;font-size:17px">كم سعر معاينة الاختصاص؟ وهل تتعاملون مع التأمين؟</div>
+      <p style="color:var(--ink);font-size:17px">يبحث النظام في قاعدة المعرفة عن أقرب المقاطع لمعنى السؤال، ثم يصيغ النموذج الإجابة منها فقط:</p>
+      <div class="bubble b" style="margin-top:10px;font-size:17px">سعر معاينة الاختصاص 75,000 ليرة سورية، ونتعامل مع شركات التأمين: التأمين السورية، المتحدة للتأمين، وآروب.</div>
+    </div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+
+<!-- ======================= إدارة الأطباء ======================= -->
+<section class="slide">
+  <div class="kicker">7 · القسم العملي</div>
+  <h2>إدارة الأطباء</h2>
+  <div class="flow" style="margin-top:14px">
+    <div class="st k"><div class="ic">📝</div><b>النموذج</b><span>الاسم، الاختصاص، البريد، أيام الدوام، الساعات، مدة الموعد</span></div><div class="ar">←</div>
+    <div class="st"><div class="ic">🛡️</div><b>التحقق</b><span>حقول ناقصة؟ البداية قبل النهاية؟ يوم دوام واحد على الأقل؟</span></div><div class="ar">←</div>
+    <div class="st db"><div class="ic">💾</div><b>الحفظ</b><span>إضافة طبيب جديد أو تعديل الموجود</span></div><div class="ar">←</div>
+    <div class="st ai"><div class="ic">📚</div><b>تحديث المعرفة</b><span>يُعاد بناء قاعدة RAG تلقائياً</span></div><div class="ar">←</div>
+    <div class="st out"><div class="ic">💬</div><b>جاهز للحجز</b><span>«احجزي عند دكتور العيون…» تعمل فوراً</span></div>
+  </div>
+  <div class="cols c3" style="margin-top:22px">
+    <div class="card"><h3>🧠 الكلمات الدالة</h3><p>لكل طبيب كلمات يستخدمها الناس عادة («أسنان، ضرس، تقويم») حتى يفهم النظام «دكتور الأسنان» دون ذكر الاسم.</p></div>
+    <div class="card"><h3>🗓️ أيام وساعات الدوام</h3><p>تعتمد عليها كل عمليات الحجز: لا موعد يوم عطلة الطبيب ولا خارج ساعاته، ومدة الموعد تحدد الأوقات المتاحة.</p></div>
+    <div class="card"><h3>🗑️ حذف آمن</h3><p>لا يُحذف طبيب لديه مواعيد قادمة، والحذف يخفيه فقط حتى تبقى مواعيده السابقة محفوظة في السجل.</p></div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 29. سير العمل الخمسة ======================= -->
+<section class="slide">
+  <div class="kicker">7 · القسم العملي</div>
+  <h2>سير العمل الستة المبنية على N8N</h2>
+  <table class="t" style="margin-top:12px">
+    <tr><th style="width:5%">#</th><th style="width:28%">سير العمل</th><th style="width:20%">يبدأ عند</th><th>ماذا يفعل</th></tr>
+    <tr><td>1</td><td><b>فهم الطلب وتنفيذه</b></td><td>رسالة من المستخدم</td><td>السياق ← الفهم ← التحقق ← التوجيه لـ 12 فرعاً ← التنفيذ ← الرد والتسجيل</td></tr>
+    <tr><td>2</td><td><b>التذكيرات التلقائية</b></td><td>كل دقيقة / كل صباح</td><td>إرسال التذكيرات المستحقة، وجدول اليوم لكل طبيب</td></tr>
+    <tr><td>3</td><td><b>قراءة الأوراق وتوجيهها</b></td><td>رفع ملف</td><td>استخراج النص ← RAG ← التصنيف ← الأرشفة ← الإرسال للقسم</td></tr>
+    <tr><td>4</td><td><b>بناء قاعدة المعرفة</b></td><td>عند تغيير معلومات العيادة</td><td>جمع المعلومات ← تحويلها لمتجهات ← تخزينها في Qdrant</td></tr>
+    <tr><td>5</td><td><b>الواجهة والجدول والصوت</b></td><td>فتح الصفحة / تسجيل صوتي</td><td>تزويد الواجهة ببيانات الجدول، وتحويل الصوت إلى نص</td></tr>
+    <tr><td>6</td><td><b>إدارة الأطباء</b></td><td>إضافة / تعديل / حذف طبيب</td><td>التحقق من البيانات ← الحفظ ← تحديث قاعدة المعرفة تلقائياً</td></tr>
+  </table>
+  <p style="font-size:18px;color:var(--muted);margin-top:16px">كل شيء في النظام يمر عبر N8N: كل ما تعرضه الواجهة وكل ما تنفذه يأتي من سير العمل في N8N.</p>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 30. الاختبار ======================= -->
+<section class="slide">
+  <div class="kicker">7 · القسم العملي</div>
+  <h2>اختبار النظام من البداية إلى النهاية</h2>
+  <p class="lead">اختبار آلي يرسل طلبات حقيقية بلغة عادية، ويتحقق من النية المستخرجة ومن تنفيذها فعلاً.</p>
+  <table class="t">
+    <tr><th>السيناريو</th><th>مثال على الطلب</th><th>المتوقع</th></tr>
+    <tr><td>حجز ناجح</td><td>احجزي لأحمد محمد عند دكتور الأسنان الأحد 10 صباحاً</td><td>حجز + تذكير للطبيب</td></tr>
+    <tr><td>تعارض</td><td>احجزي لسارة علي عند دكتور الأسنان الأحد الساعة 10</td><td>رفض + اقتراح أوقات</td></tr>
+    <tr><td>طلب ناقص</td><td>بدي احجز لخالد إبراهيم عند الدكتور عمر</td><td>سؤال عن اليوم والساعة ثم إكمال</td></tr>
+    <tr><td>عامية</td><td>شو الأوقات الفاضية عند دكتورة الأطفال بكرا؟</td><td>قائمة الأوقات المتاحة</td></tr>
+    <tr><td>تعديل وإلغاء</td><td>أجّلي موعد أحمد محمد للساعة 11 / الغي موعده</td><td>تحديث الموعد والتذكير</td></tr>
+    <tr><td>مهام وتذكير</td><td>أضيفي مهمة… / ذكريني بعد دقيقة…</td><td>حفظ + وصول البريد</td></tr>
+    <tr><td>سؤال RAG</td><td>كم سعر معاينة الاختصاص؟</td><td>إجابة من قاعدة المعرفة</td></tr>
+    <tr><td>أوراق</td><td>رفع نتيجة تحليل / فاتورة / طلب إجازة</td><td>المختبر / المحاسبة / الإدارة</td></tr>
+    <tr><td>أطباء</td><td>إضافة طبيب عيون ثم «احجزي عند دكتور العيون…»</td><td>يُحجز الموعد مع الطبيب الجديد</td></tr>
+  </table>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 31. فاصل اللقطات ======================= -->
+<section class="slide divider">
+  <div class="big">08</div>
+  <div class="kicker" style="color:#a7f3d0">القسم الثامن</div>
+  <h1>لقطات من النظام</h1>
+  <p>الواجهة، وسير العمل في N8N، والبريد، وقاعدة المعرفة.</p>
+</section>
+
+<!-- ======================= 32-37. اللقطات ======================= -->
+<section class="slide">
+  <div class="kicker">8 · لقطات الشاشة</div>
+  <h2>واجهة السكرتيرة: المحادثة والجدول</h2>
+  <figure class="shot"><div class="frame"><img src="screens/01_app.png" alt="" onerror="this.closest('.shot').classList.add('missing')"><div class="ph">📷 ضع لقطة الشاشة هنا<br><b>presentation/screens/01_app.png</b></div></div>
+  <figcaption>المحادثة على اليمين، وجدول اليوم والمهام والتذكيرات والأوراق على اليسار</figcaption></figure>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">8 · لقطات الشاشة</div>
+  <h2>حجز موعد و«ما فهمته السكرتيرة»</h2>
+  <figure class="shot"><div class="frame"><img src="screens/02_booking.png" alt="" onerror="this.closest('.shot').classList.add('missing')"><div class="ph">📷 ضع لقطة الشاشة هنا<br><b>presentation/screens/02_booking.png</b></div></div>
+  <figcaption>الطلب بلغة عادية، والحقول المستخرجة، ورسالة التأكيد، وظهور الموعد في الجدول</figcaption></figure>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+
+<section class="slide">
+  <div class="kicker">8 · لقطات الشاشة</div>
+  <h2>منع التعارض واقتراح البدائل</h2>
+  <figure class="shot"><div class="frame"><img src="screens/12_conflict.png" alt="" onerror="this.closest('.shot').classList.add('missing')"><div class="ph">📷 ضع لقطة الشاشة هنا<br><b>presentation/screens/12_conflict.png</b></div></div>
+  <figcaption>الوقت محجوز لمريض آخر، فترفض السكرتيرة وتقترح أقرب الأوقات المتاحة</figcaption></figure>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">8 · لقطات الشاشة</div>
+  <h2>صفحة الأطباء</h2>
+  <figure class="shot"><div class="frame"><img src="screens/11_doctors.png" alt="" onerror="this.closest('.shot').classList.add('missing')"><div class="ph">📷 ضع لقطة الشاشة هنا<br><b>presentation/screens/11_doctors.png</b></div></div>
+  <figcaption>قائمة الأطباء مع أيام وساعات دوامهم وعدد مواعيدهم، ونموذج إضافة طبيب جديد</figcaption></figure>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">8 · لقطات الشاشة</div>
+  <h2>سير العمل الرئيسي في N8N</h2>
+  <figure class="shot"><div class="frame"><img src="screens/03_n8n_main.png" alt="" onerror="this.closest('.shot').classList.add('missing')"><div class="ph">📷 ضع لقطة الشاشة هنا<br><b>presentation/screens/03_n8n_main.png</b></div></div>
+  <figcaption>من الاستقبال إلى الفهم إلى التوجيه حسب النية إلى التنفيذ والرد</figcaption></figure>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">8 · لقطات الشاشة</div>
+  <h2>قراءة ورقة وتوجيهها</h2>
+  <figure class="shot"><div class="frame"><img src="screens/04_document.png" alt="" onerror="this.closest('.shot').classList.add('missing')"><div class="ph">📷 ضع لقطة الشاشة هنا<br><b>presentation/screens/04_document.png</b></div></div>
+  <figcaption>رفع الورقة، وتحديد نوعها والمريض والقسم، وسير العمل الخاص بها في N8N</figcaption></figure>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">8 · لقطات الشاشة</div>
+  <h2>التذكيرات في صندوق البريد</h2>
+  <figure class="shot"><div class="frame"><img src="screens/05_mail.png" alt="" onerror="this.closest('.shot').classList.add('missing')"><div class="ph">📷 ضع لقطة الشاشة هنا<br><b>presentation/screens/05_mail.png</b></div></div>
+  <figcaption>تذكير الطبيب بموعده، والورقة المرسلة للقسم مع المرفق</figcaption></figure>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">8 · لقطات الشاشة</div>
+  <h2>بناء قاعدة المعرفة (RAG) في N8N</h2>
+  <figure class="shot"><div class="frame"><img src="screens/08_n8n_knowledge.png" alt="" onerror="this.closest('.shot').classList.add('missing')"><div class="ph">📷 ضع لقطة الشاشة هنا<br><b>presentation/screens/08_n8n_knowledge.png</b></div></div>
+  <figcaption>جمع معلومات الأطباء والأقسام وملف العيادة ← تقسيمها ← تحويلها لمتجهات عبر bge-m3 ← تخزينها في Qdrant</figcaption></figure>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">8 · لقطات الشاشة</div>
+  <h2>سير عمل قراءة الأوراق في N8N</h2>
+  <figure class="shot"><div class="frame"><img src="screens/07_n8n_documents.png" alt="" onerror="this.closest('.shot').classList.add('missing')"><div class="ph">📷 ضع لقطة الشاشة هنا<br><b>presentation/screens/07_n8n_documents.png</b></div></div>
+  <figcaption>حسب نوع الملف ← استخراج النص ← استرجاع قواعد التوجيه ← التصنيف بالنموذج ← الأرشفة والإرسال للقسم</figcaption></figure>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<section class="slide">
+  <div class="kicker">8 · لقطات الشاشة</div>
+  <h2>سير عمل التذكيرات التلقائية في N8N</h2>
+  <figure class="shot"><div class="frame"><img src="screens/09_n8n_reminders.png" alt="" onerror="this.closest('.shot').classList.add('missing')"><div class="ph">📷 ضع لقطة الشاشة هنا<br><b>presentation/screens/09_n8n_reminders.png</b></div></div>
+  <figcaption>مؤقت كل دقيقة للتذكيرات المستحقة، ومؤقت كل صباح لإرسال جدول كل طبيب</figcaption></figure>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+
+<section class="slide">
+  <div class="kicker">8 · لقطات الشاشة</div>
+  <h2>سير عمل إدارة الأطباء في N8N</h2>
+  <figure class="shot"><div class="frame"><img src="screens/10_n8n_doctors.png" alt="" onerror="this.closest('.shot').classList.add('missing')"><div class="ph">📷 ضع لقطة الشاشة هنا<br><b>presentation/screens/10_n8n_doctors.png</b></div></div>
+  <figcaption>عرض الأطباء، والحفظ مع التحقق من البيانات، والحذف الآمن، ثم تحديث قاعدة المعرفة</figcaption></figure>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 38. التحديات ======================= -->
+<section class="slide">
+  <div class="kicker">9 · التحديات والحلول</div>
+  <h2>التحديات التي واجهناها وكيف حللناها</h2>
+  <table class="t" style="margin-top:12px">
+    <tr><th style="width:34%">التحدي</th><th>الحل</th></tr>
+    <tr><td>🐢 النموذج يعمل على المعالج بدون كرت شاشة، فهو بطيء نسبياً</td><td>تعليمات مختصرة وثابتة يحتفظ بها النموذج في الذاكرة بين الطلبات، وطلب واحد فقط للنموذج في أغلب العمليات، والرد يُصاغ بقوالب جاهزة</td></tr>
+    <tr><td>📆 النماذج اللغوية تخطئ في حساب «الأحد الجاي» و«بكرا»</td><td>نعطي النموذج تقويماً جاهزاً للأسبوعين القادمين فيختار منه بدل أن يحسب</td></tr>
+    <tr><td>🔤 اختلاف كتابة الأسماء العربية (أحمد / احمد، ة / ه)</td><td>توحيد الكتابة العربية ومطابقة الكلمات داخل قاعدة البيانات</td></tr>
+    <tr><td>🎲 النموذج قد يُخطئ أو يخترع معلومة</td><td>طبقة تحقق بعد النموذج، وقاعدة البيانات هي صاحبة القرار النهائي، والسؤال عن أي معلومة ناقصة</td></tr>
+    <tr><td>🕓 «الساعة 4» في العيادة تعني العصر لا الفجر</td><td>قاعدة خاصة بساعات الدوام لتفسير الأوقات غير المحددة</td></tr>
+    <tr><td>🔒 الخصوصية</td><td>كل الأدوات محلية: النموذج، المتجهات، الصوت، البريد، وقاعدة البيانات</td></tr>
+  </table>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 39. المستقبل ======================= -->
+<section class="slide">
+  <div class="kicker">9 · التطوير المستقبلي</div>
+  <h2>أفكار للتطوير المستقبلي</h2>
+  <div class="cols c3 grow" style="margin-top:12px;align-content:start">
+    <div class="card teal"><div class="ic">📱</div><h3>قنوات تواصل</h3><p>استقبال طلبات المرضى مباشرة عبر واتساب أو تلغرام، وإرسال التذكيرات لهم برسالة.</p></div>
+    <div class="card blue"><div class="ic">📞</div><h3>رد صوتي</h3><p>تحويل ردود السكرتيرة إلى كلام مسموع، للرد على الهاتف آلياً.</p></div>
+    <div class="card violet"><div class="ic">⚡</div><h3>أداء أعلى</h3><p>تشغيل النموذج على كرت شاشة لتسريع الرد إلى أقل من ثانيتين.</p></div>
+    <div class="card amber"><div class="ic">👥</div><h3>مستخدمون وصلاحيات</h3><p>حسابات للأطباء والموظفين، وكل شخص يرى ما يخصه.</p></div>
+    <div class="card green"><div class="ic">📊</div><h3>تقارير</h3><p>إحصائيات أسبوعية عن المواعيد والإلغاءات وأوقات الذروة.</p></div>
+    <div class="card"><div class="ic">🗓️</div><h3>تكامل التقويم</h3><p>مزامنة المواعيد مع تقويم Google أو Outlook للأطباء.</p></div>
+  </div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 40. الخاتمة ======================= -->
+<section class="slide">
+  <div class="kicker">10 · الخاتمة</div>
+  <h2>الخاتمة</h2>
+  <ul style="margin-top:14px">
+    <li>بنينا <b class="hl">سكرتيرة آلية</b> تفهم الكلام العادي، المكتوب والمنطوق، وتنفذه بدون تدخل موظف.</li>
+    <li>استخدمنا <b class="hl">N8N</b> لتنظيم كل خطوات العمل بشكل مرئي وقابل للتعديل.</li>
+    <li>استخدمنا <b class="hl">نموذجاً لغوياً محلياً عبر Ollama</b> مع <b class="hl">RAG</b> لفهم الطلبات والإجابة بدقة.</li>
+    <li>غطّى النظام: <b class="hl">المواعيد، المهام، التذكيرات، عرض الجدول، الأسئلة، قراءة الأوراق وتوجيهها، وإدارة الأطباء</b>.</li>
+    <li>كل ذلك يعمل <b class="hl">محلياً بالكامل</b> للحفاظ على خصوصية بيانات المرضى.</li>
+  </ul>
+  <div class="card teal" style="margin-top:24px"><p style="font-size:20px;color:var(--ink)">💡 الفكرة الأساسية: الذكاء الاصطناعي <b>يفهم</b>، و N8N <b>ينظّم</b>، وقاعدة البيانات <b>تتحقق وتحفظ</b>، فنحصل على نظام ذكي وموثوق في الوقت نفسه.</p></div>
+  <div class="foot"><span>السكرتيرة الافتراضية الذكية</span><span class="pg"></span></div>
+</section>
+
+<!-- ======================= 41. شكراً ======================= -->
+<section class="slide cover" style="text-align:center;align-items:center">
+  <div style="font-size:80px">🙏</div>
+  <h1 style="font-size:60px">شكراً لحسن استماعكم</h1>
+  <div class="sub">ننتقل الآن إلى العرض الحي للنظام… والأسئلة مرحب بها</div>
+  <div style="opacity:.85;font-size:19px">[أسماء الطلاب] · بإشراف الدكتور [اسم الدكتور المشرف]</div>
+</section>
+
+</div></div>
+
+<div id="bar"></div>
+<div id="nav"><button id="prev" title="السابق">→</button><button id="next" title="التالي">←</button><button id="fs" title="ملء الشاشة">⛶</button></div>
+<div id="hint">الأسهم للتنقل · F ملء الشاشة · Home/End</div>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const deck = document.getElementById('deck');
+  let i = Math.max(0, Math.min(slides.length - 1, (parseInt(location.hash.slice(1)) || 1) - 1));
+  slides.forEach((s, k) => { const p = s.querySelector('.pg'); if (p) p.textContent = (k + 1) + ' / ' + slides.length; });
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, k) => s.classList.toggle('on', k === i));
+    document.getElementById('bar').style.width = ((i + 1) / slides.length * 100) + '%';
+    history.replaceState(null, '', '#' + (i + 1));
+  }
+  function fit() { const s = Math.min(innerWidth / 1280, innerHeight / 720) * 0.98; deck.style.transform = `scale(${s})`; }
+  addEventListener('resize', fit);
+  addEventListener('keydown', e => {
+    if (['ArrowLeft', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); show(i + 1); }
+    else if (['ArrowRight', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); show(i - 1); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1);
+    else if (e.key.toLowerCase() === 'f') toggleFs();
+  });
+  function toggleFs() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+  document.getElementById('next').onclick = () => show(i + 1);
+  document.getElementById('prev').onclick = () => show(i - 1);
+  document.getElementById('fs').onclick = toggleFs;
+  fit(); show(i);
+  setTimeout(() => document.getElementById("hint").style.display = "none", 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,505 @@
+{
+  "id": "wfDoctors0000001",
+  "name": "6. إدارة الأطباء",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "doctors",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "d26867b1-88e5-5d66-a5d8-4316e0390482",
+      "name": "طلب قائمة الأطباء",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "23c67250-dd6a-55e3-9721-c492cecb61d9"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COALESCE(json_agg(x ORDER BY x.id), '[]'::json) AS doctors FROM (\n  SELECT d.id, d.name, d.specialty, d.keywords, d.email, d.work_days,\n         to_char(d.work_start, 'HH24:MI') AS work_start, to_char(d.work_end, 'HH24:MI') AS work_end, d.slot_minutes,\n         (SELECT count(*) FROM appointments a WHERE a.doctor_id = d.id AND a.status = 'scheduled' AND a.starts_at::date = current_date) AS today,\n         (SELECT count(*) FROM appointments a WHERE a.doctor_id = d.id AND a.status = 'scheduled' AND a.starts_at >= now()) AS upcoming\n  FROM doctors d WHERE d.active\n) x;",
+        "options": {}
+      },
+      "id": "cf1218c3-12f9-5969-9f9d-d385167bd16d",
+      "name": "جلب الأطباء",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        200
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "f4253ad6-6c2c-5b1b-9489-04aa018a30bc",
+      "name": "إرسال القائمة",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "doctors-save",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "af9dadc0-d224-5774-9ad1-b8b0f2812c4a",
+      "name": "حفظ طبيب",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        480
+      ],
+      "webhookId": "c109bb76-dd47-53ba-a050-56e9bb9111bd"
+    },
+    {
+      "parameters": {
+        "jsCode": "// التحقق من بيانات الطبيب القادمة من الواجهة وتجهيزها للحفظ\nconst b = $input.first().json.body || {};\nconst errors = [];\nlet name = String(b.name || '').trim().replace(/\\s+/g, ' ');\nif (!name) errors.push('اسم الطبيب');\nname = name.replace(/^(الدكتورة|الدكتور|دكتورة|دكتور|د\\s*\\.?)\\s*/, '');\nif (name) name = 'د. ' + name;\nconst specialty = String(b.specialty || '').trim();\nif (!specialty) errors.push('الاختصاص');\nconst days = [...new Set((Array.isArray(b.work_days) ? b.work_days : []).map(Number).filter(d => d >= 0 && d <= 6))].sort();\nif (!days.length) errors.push('يوم دوام واحد على الأقل');\nconst hm = t => /^\\d{2}:\\d{2}$/.test(String(t || '')) ? String(t) : null;\nconst ws = hm(b.work_start), we = hm(b.work_end);\nif (!ws || !we || ws >= we) errors.push('ساعة بداية الدوام قبل ساعة نهايته');\nconst slot = parseInt(b.slot_minutes, 10);\nif (!(slot >= 10 && slot <= 120)) errors.push('مدة الموعد بين 10 و 120 دقيقة');\nconst email = String(b.email || '').trim() || 'doctors@clinic.local';\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) errors.push('بريد إلكتروني صحيح');\nconst base = specialty.replace(/^(طب|الطب|الأمراض|امراض|أمراض)\\s+/, '');\nconst keywords = String(b.keywords || '').trim() || [specialty, base, 'دكتور ' + base].filter((v, i, a) => v && a.indexOf(v) === i).join('، ');\nconst id = Number.isInteger(Number(b.id)) && Number(b.id) > 0 ? Number(b.id) : null;\nreturn [{ json: { ok: errors.length === 0, errors, id, name, specialty, keywords, email,\n  days: '{' + days.join(',') + '}', ws, we, slot } }];"
+      },
+      "id": "09fc1920-ab8c-5a5d-9f82-486bebc45b5c",
+      "name": "التحقق من بيانات الطبيب",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "408d6dbf-95d6-4fc0-9494-aec1f9169ffb",
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "2d2f8236-33aa-5223-b0bb-cd4485c01ae2",
+      "name": "البيانات صحيحة؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- إضافة طبيب جديد (بدون رقم) أو تعديل طبيب موجود (مع رقم)\nWITH v AS (\n  SELECT $1::int AS id, $2::text AS name, $3::text AS specialty, $4::text AS keywords, $5::text AS email,\n         $6::int[] AS days, $7::time AS ws, $8::time AS we, $9::int AS slot\n), upd AS (\n  UPDATE doctors d SET name = v.name, specialty = v.specialty, keywords = v.keywords, email = v.email,\n         work_days = v.days, work_start = v.ws, work_end = v.we, slot_minutes = v.slot\n  FROM v WHERE d.id = v.id AND d.active RETURNING d.id, d.name, false AS created\n), ins AS (\n  INSERT INTO doctors (name, specialty, keywords, email, work_days, work_start, work_end, slot_minutes)\n  SELECT name, specialty, keywords, email, days, ws, we, slot FROM v WHERE v.id IS NULL RETURNING id, name, true AS created\n)\nSELECT * FROM upd UNION ALL SELECT * FROM ins;",
+        "options": {
+          "queryReplacement": "={{ [ $json.id, $json.name, $json.specialty, $json.keywords, $json.email, $json.days, $json.ws, $json.we, $json.slot ] }}"
+        }
+      },
+      "id": "55903eca-ab1f-5ba0-86fb-4f32babc0762",
+      "name": "حفظ في قاعدة البيانات",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        680,
+        380
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nconst v = $('التحقق من بيانات الطبيب').first().json;\nif (!r.id) return [{ json: { ok: false, message: 'لم أجد هذا الطبيب لتعديله.' } }];\nreturn [{ json: { ok: true, id: r.id, message: r.created ? `✅ تمت إضافة ${r.name} (${v.specialty})، وأصبح متاحاً للحجز عبر المحادثة.` : `✅ تم تحديث بيانات ${r.name}.` } }];"
+      },
+      "id": "57aeca65-b7ef-507f-be63-597df2ef0fdb",
+      "name": "رسالة الحفظ",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "465ba71e-8152-5ebe-86d7-b66f78351a52",
+      "name": "رد الحفظ",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:5678/webhook/ingest",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "a70a4581-8070-5411-8681-9672513e210a",
+      "name": "تحديث قاعدة المعرفة (RAG)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        380
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, message: 'يرجى إكمال: ' + $json.errors.join('، ') } }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "d1eddbf4-0818-5469-b33a-8ea7c254a3f0",
+      "name": "رد بالأخطاء",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        580
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "doctors-delete",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "9c97f839-78a4-56c1-96cf-c38ce5a587a8",
+      "name": "حذف طبيب",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        800
+      ],
+      "webhookId": "079ba5ee-9ef8-519b-8cda-e5e9fea25a41"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- لا يُحذف طبيب لديه مواعيد قادمة؛ والحذف \"ناعم\" للحفاظ على سجل المواعيد القديمة\nWITH f AS (\n  SELECT count(*) AS n FROM appointments WHERE doctor_id = $1::int AND status = 'scheduled' AND starts_at >= now()\n), del AS (\n  UPDATE doctors SET active = false WHERE id = $1::int AND active AND (SELECT n FROM f) = 0 RETURNING name\n)\nSELECT (SELECT name FROM del) AS deleted, (SELECT n FROM f) AS upcoming, (SELECT name FROM doctors WHERE id = $1::int) AS name;",
+        "options": {
+          "queryReplacement": "={{ [ $json.body.id ] }}"
+        }
+      },
+      "id": "8292fd79-4f5f-50cb-b5bc-f4682a7f6a67",
+      "name": "الحذف إن لم يكن لديه مواعيد قادمة",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        800
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nif (r.deleted) return [{ json: { ok: true, message: `🗑️ تم حذف ${r.deleted} من قائمة الأطباء. مواعيده السابقة محفوظة في السجل.` } }];\nif (Number(r.upcoming) > 0) return [{ json: { ok: false, message: `لا يمكن حذف ${r.name} لأن لديه ${r.upcoming} موعد قادم. ألغِ مواعيده أو انقلها أولاً.` } }];\nreturn [{ json: { ok: false, message: 'لم أجد هذا الطبيب.' } }];"
+      },
+      "id": "a171d104-8d90-5276-b0f4-655acd334fc8",
+      "name": "رسالة الحذف",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "d910bbba-8aa0-5e69-a873-604b3c974403",
+      "name": "رد الحذف",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:5678/webhook/ingest",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "ac2b6608-5836-5254-95de-692c53083ed3",
+      "name": "تحديث قاعدة المعرفة بعد الحذف",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        800
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "## 👨‍⚕️ إدارة الأطباء\nعرض الأطباء، وإضافتهم وتعديلهم من الواجهة مع التحقق من البيانات، وحذفهم إذا لم تكن لديهم مواعيد قادمة. بعد كل تغيير تُحدَّث قاعدة المعرفة (RAG) تلقائياً حتى تعرف السكرتيرة الطبيب الجديد.",
+        "width": 900,
+        "height": 180,
+        "color": 5
+      },
+      "id": "f694e38c-52b0-5771-a994-11c805269f8e",
+      "name": "ملاحظة 16",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -40
+      ]
+    }
+  ],
+  "connections": {
+    "طلب قائمة الأطباء": {
+      "main": [
+        [
+          {
+            "node": "جلب الأطباء",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "جلب الأطباء": {
+      "main": [
+        [
+          {
+            "node": "إرسال القائمة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حفظ طبيب": {
+      "main": [
+        [
+          {
+            "node": "التحقق من بيانات الطبيب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "التحقق من بيانات الطبيب": {
+      "main": [
+        [
+          {
+            "node": "البيانات صحيحة؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "البيانات صحيحة؟": {
+      "main": [
+        [
+          {
+            "node": "حفظ في قاعدة البيانات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "رد بالأخطاء",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حفظ في قاعدة البيانات": {
+      "main": [
+        [
+          {
+            "node": "رسالة الحفظ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "رسالة الحفظ": {
+      "main": [
+        [
+          {
+            "node": "رد الحفظ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "رد الحفظ": {
+      "main": [
+        [
+          {
+            "node": "تحديث قاعدة المعرفة (RAG)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حذف طبيب": {
+      "main": [
+        [
+          {
+            "node": "الحذف إن لم يكن لديه مواعيد قادمة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "الحذف إن لم يكن لديه مواعيد قادمة": {
+      "main": [
+        [
+          {
+            "node": "رسالة الحذف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "رسالة الحذف": {
+      "main": [
+        [
+          {
+            "node": "رد الحذف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "رد الحذف": {
+      "main": [
+        [
+          {
+            "node": "تحديث قاعدة المعرفة بعد الحذف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Damascus",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": []
+}

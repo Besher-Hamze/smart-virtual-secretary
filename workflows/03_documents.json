@@ -1,0 +1,657 @@
+{
+  "id": "wfDocuments00001",
+  "name": "3. قراءة الأوراق وتوجيهها",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "document",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "68746235-e797-59aa-8b83-2d03382e30dc",
+      "name": "استقبال الورقة",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "b7e92d76-c23a-58f3-8f54-c25caa9345ca"
+    },
+    {
+      "parameters": {
+        "jsCode": "const b = $input.first().binary; return [{ json: { t0: Date.now(), mime: b.file.mimeType, name: b.file.fileName }, binary: b }];"
+      },
+      "id": "9db9d9dd-1c7f-5e69-9fbc-0b9f8a0f8eb6",
+      "name": "بداية المعالجة",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fac864df-5abb-4ff0-854b-6be8aaba0239",
+                    "leftValue": "={{ $json.mime }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "contains"
+                    },
+                    "rightValue": "pdf"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "PDF"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "372e9b0c-9bbc-42a6-b60f-a370c411a880",
+                    "leftValue": "={{ $json.mime }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "startsWith"
+                    },
+                    "rightValue": "image/"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "صورة"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "نص"
+        }
+      },
+      "id": "cd3c7314-b93f-55f7-99a6-50f49961d464",
+      "name": "حسب نوع الملف",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        440,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "file",
+        "options": {}
+      },
+      "id": "3f2c5dde-4147-511d-837b-4a6efdecf845",
+      "name": "استخراج نص PDF",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        700,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:11434/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'qwen2.5vl:3b', stream: false, keep_alive: '30m', options: { temperature: 0 }, messages: [{ role: 'user', content: 'اقرأ كل النص الموجود في هذه الصورة كما هو حرفياً (عربي أو إنجليزي) بدون أي إضافة.', images: [ $('استقبال الورقة').item.binary.file.data ] }] }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "8dcb0644-0a08-551d-9c83-58acfed0ca49",
+      "name": "قراءة الصورة (نموذج رؤية محلي)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        700,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "binaryPropertyName": "file",
+        "destinationKey": "text",
+        "options": {}
+      },
+      "id": "122119c6-8dd7-55dc-b1b2-f2386535d810",
+      "name": "استخراج النص",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        700,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// يوحّد النص المستخرج من الورقة (PDF أو نص أو صورة عبر نموذج الرؤية)\nconst j = $input.first().json;\nlet text = j.text || j.data || j.message?.content || j.response || '';\ntext = String(text).replace(/\\u0000/g, '');\n// ملفات PDF العربية تُستخرج غالباً بترتيب بصري معكوس وبأشكال حروف العرض (Presentation Forms): نعيد ترتيبها\nif (/[ﭐ-﷿ﹰ-﻿]/.test(text)) {\n  const rev = s => Array.from(s).reverse().join('');\n  text = text.split('\\n').map(line => {\n    line = line.replace(/[ً-ْٰﹰ-ﹿ]/g, '');            // حذف التشكيل\n    if (!/[؀-ۿﭐ-﷿ﹰ-﻿]/.test(line)) return line;\n    return rev(line).replace(/[A-Za-z0-9][A-Za-z0-9.,:\\/%+\\-]*[A-Za-z0-9%]|[A-Za-z0-9]/g, m => rev(m))\n      .split(' ').map(w => /^[ء-ي]{2,}$/.test(w) ? rev(w) : w).join(' ')   // كلمات خرجت أصلاً بالترتيب الصحيح\n      .normalize('NFKC');\n  }).filter(l => l.trim()).join('\\n').replace(/[یى](?=\\S)/g, 'ي').replace(/ی/g, 'ى').replace(/ھ/g, 'ه').replace(/ک/g, 'ك');\n}\ntext = text.replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim();\nconst file = $('استقبال الورقة').first().binary.file;\nreturn [{ json: { text: text.slice(0, 3000), chars: text.length, filename: file.fileName, mime: file.mimeType } }];"
+      },
+      "id": "7e49e69e-eaa3-5462-860a-8fe6f5808315",
+      "name": "توحيد نص الورقة",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, code, name, email, handles FROM departments ORDER BY id;",
+        "options": {}
+      },
+      "id": "f0d1ad2a-34f4-57b0-abb2-dbbd2d89cc38",
+      "name": "جلب الأقسام",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1180,
+        400
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "clinic_knowledge",
+          "mode": "id"
+        },
+        "prompt": "={{ 'توجيه الأوراق والمستندات: ' + $('توحيد نص الورقة').item.json.text.slice(0, 400) }}",
+        "topK": 2,
+        "options": {}
+      },
+      "id": "41270291-1a49-57d0-9f53-4c86f3af877b",
+      "name": "استرجاع قواعد التوجيه (RAG)",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.1,
+      "position": [
+        1400,
+        400
+      ],
+      "credentials": {
+        "qdrantApi": {
+          "id": "qdrantLocal00001",
+          "name": "Qdrant (local)"
+        }
+      },
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "model": "bge-m3"
+      },
+      "id": "235c9e2b-acc8-5309-8242-dcdc2a3e2a29",
+      "name": "Embeddings bge-m3",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        600
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "ollamaLocal00001",
+          "name": "Ollama (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// يبني طلب التصنيف: الأقسام من قاعدة البيانات + قواعد التوجيه المسترجعة عبر RAG + نص الورقة\nconst doc = $('توحيد نص الورقة').first().json;\nconst deps = $('جلب الأقسام').all().map(i => i.json);\nconst rules = $input.all().map(i => i.json).filter(j => j.document).map(j => '- ' + j.document.pageContent.split('\\n').slice(0, 6).join(' ')).join('\\n');\nconst list = deps.map(d => `${d.code}: ${d.name} — يستقبل: ${d.handles}`).join('\\n');\nconst prompt = `الأقسام المتاحة:\\n${list}\\n\\nقواعد التوجيه في العيادة (مسترجعة من قاعدة المعرفة):\\n${rules}\\n\\nاسم الملف: ${doc.filename}\\nنص الورقة:\\n-----\\n${doc.text || '(لا يوجد نص مقروء)'}\\n-----`;\nreturn [{ json: { prompt } }];"
+      },
+      "id": "7da512e6-c13d-5d39-9308-d6cd071686c6",
+      "name": "بناء طلب التصنيف",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1660,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "أنت موظف أرشيف في عيادة. تقرأ نص ورقة وتحدد محتواها والقسم المسؤول عنها. أرجع كائن JSON واحداً فقط بالمفاتيح:\ndoc_type, title, summary, patient_name, department_code, urgency\n\n- doc_type: نوع الورقة بالعربية (مثل: فاتورة، نتيجة تحليل، تقرير أشعة، إحالة طبية، شكوى، طلب إجازة، عقد...).\n- title: عنوان قصير للورقة.\n- summary: ملخص من جملة أو جملتين بالعربية.\n- patient_name: اسم المريض إن وُجد وإلا null.\n- department_code: رمز القسم من القائمة المعطاة فقط، ويُختار حسب نوع الورقة وموضوعها وليس حسب القسم الذي يعمل فيه كاتبها. طلبات الإجازة والشكاوى والعقود والمراسلات الرسمية تذهب دائماً إلى admin.\n- urgency: high أو normal."
+            }
+          ]
+        }
+      },
+      "id": "0ef0b7a3-90e5-560f-b9e7-24ce95cb709d",
+      "name": "فهم الورقة وتصنيفها",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1880,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:7b",
+        "options": {
+          "temperature": 0.0,
+          "keepAlive": "60m",
+          "numCtx": 4096,
+          "format": "json"
+        }
+      },
+      "id": "678502d2-7510-53db-810d-3541660b45d1",
+      "name": "Ollama qwen2.5 (JSON)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1880,
+        600
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "ollamaLocal00001",
+          "name": "Ollama (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// يتحقق من التصنيف ويحدد القسم والبريد ويعيد إرفاق الملف الأصلي لإرساله\nconst inp = $input.first().json;\nconst raw = typeof inp.text === 'string' ? inp.text : JSON.stringify(inp.text ?? inp);\nlet x = inp.department_code ? inp : {}; if (!x.department_code) try { x = JSON.parse(raw); } catch (e) { const m = raw.match(/\\{[\\s\\S]*\\}/); try { x = m ? JSON.parse(m[0]) : {}; } catch (e2) {} }\nconst deps = $('جلب الأقسام').all().map(i => i.json);\nconst doc = $('توحيد نص الورقة').first().json;\nconst dep = deps.find(d => d.code === x.department_code) || deps.find(d => d.code === 'reception');\nconst nn = v => (v === null || v === undefined || String(v).trim() === '' || String(v) === 'null') ? null : String(v).trim();\nconst out = {\n  doc_type: nn(x.doc_type) || 'مستند', title: nn(x.title) || doc.filename, summary: nn(x.summary) || '',\n  patient_name: nn(x.patient_name), urgency: x.urgency === 'high' ? 'high' : 'normal',\n  department_id: dep.id, department: dep.name, department_email: dep.email, filename: doc.filename, mime: doc.mime, text: doc.text,\n};\nreturn [{ json: out, binary: $('استقبال الورقة').first().binary }];"
+      },
+      "id": "bb4cc509-ff22-5a59-b288-0031a4141968",
+      "name": "التحقق وتحديد الجهة",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO documents (filename, mime_type, doc_type, title, summary, patient_name, department_id, extracted_text, routed_at)\nVALUES ($1, $2, $3, $4, $5, $6, $7::int, $8, now()) RETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [ $json.filename, $json.mime, $json.doc_type, $json.title, $json.summary, $json.patient_name, $json.department_id, $json.text ] }}"
+        }
+      },
+      "id": "0b8b5bfe-824b-5e13-8fe5-ac2c6340292a",
+      "name": "أرشفة الورقة",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2420,
+        280
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "السكرتيرة الذكية <assistant@clinic.local>",
+        "toEmail": "={{ $json.department_email }}",
+        "subject": "={{ ($json.urgency === 'high' ? '🔴 عاجل: ' : '📄 ') + $json.doc_type + ' — ' + $json.title }}",
+        "emailFormat": "html",
+        "html": "=<div dir=\"rtl\" style=\"font-family:Tahoma,Arial;font-size:15px\">\n<h2 style=\"color:#0f766e\">📄 ورقة جديدة موجّهة إلى قسم {{ $json.department }}</h2>\n<table cellpadding=\"6\">\n<tr><td><b>النوع</b></td><td>{{ $json.doc_type }}</td></tr>\n<tr><td><b>العنوان</b></td><td>{{ $json.title }}</td></tr>\n<tr><td><b>المريض</b></td><td>{{ $json.patient_name || '—' }}</td></tr>\n<tr><td><b>الأهمية</b></td><td>{{ $json.urgency === 'high' ? '🔴 عاجلة' : 'عادية' }}</td></tr>\n<tr><td><b>الملخص</b></td><td>{{ $json.summary }}</td></tr></table>\n<p>الملف الأصلي مرفق بهذه الرسالة.</p>\n<hr><p style=\"color:#999;font-size:12px\">قرأتها ووجّهتها السكرتيرة الذكية تلقائياً عبر N8N</p></div>",
+        "options": {
+          "appendAttribution": false,
+          "attachments": "file"
+        }
+      },
+      "id": "669faa53-0756-5589-b350-0fef4d335b79",
+      "name": "إرسال الورقة للقسم",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2420,
+        520
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "smtpMailpit00001",
+          "name": "Mailpit SMTP (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "chooseBranch",
+        "useDataOfInput": 1
+      },
+      "id": "21c4bbda-c879-5730-87d7-f5b39139248e",
+      "name": "انتظار الاثنين",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        2640,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('التحقق وتحديد الجهة').first().json;\nconst reply = `📄 قرأت الورقة \"${d.filename}\".\\n• النوع: ${d.doc_type}\\n• العنوان: ${d.title}` +\n  (d.patient_name ? `\\n• المريض: ${d.patient_name}` : '') +\n  `\\n• الملخص: ${d.summary}\\n\\n📨 تم توجيهها إلى قسم ${d.department} (${d.department_email})${d.urgency === 'high' ? ' كورقة عاجلة 🔴' : ''}، وحُفظت في الأرشيف.`;\nreturn [{ json: { reply, extracted: { doc_type: d.doc_type, title: d.title, summary: d.summary, patient_name: d.patient_name,\n  department: d.department, urgency: d.urgency }, ms: Date.now() - $('بداية المعالجة').first().json.t0 } }];"
+      },
+      "id": "66c7595e-c77d-560e-8fd6-d14e99a63f6e",
+      "name": "صياغة الرد",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "38ee18dd-6503-5386-ae32-36c4ca887cdc",
+      "name": "إرسال الرد",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        3080,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 📄 قراءة الأوراق وتوجيهها\nيستخرج النص (PDF / صورة / نص)، ثم يسترجع قواعد التوجيه عبر RAG، ويحدد النموذج نوع الورقة والمريض والقسم، فيؤرشفها ويرسلها بالبريد للقسم المختص مع المرفق.",
+        "width": 1100,
+        "height": 180,
+        "color": 3
+      },
+      "id": "2ae084a0-0b19-5635-aba2-3c5dec2819c9",
+      "name": "ملاحظة 19",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -20
+      ]
+    }
+  ],
+  "connections": {
+    "استقبال الورقة": {
+      "main": [
+        [
+          {
+            "node": "بداية المعالجة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "بداية المعالجة": {
+      "main": [
+        [
+          {
+            "node": "حسب نوع الملف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حسب نوع الملف": {
+      "main": [
+        [
+          {
+            "node": "استخراج نص PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "قراءة الصورة (نموذج رؤية محلي)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "استخراج النص",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "استخراج نص PDF": {
+      "main": [
+        [
+          {
+            "node": "توحيد نص الورقة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة الصورة (نموذج رؤية محلي)": {
+      "main": [
+        [
+          {
+            "node": "توحيد نص الورقة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "استخراج النص": {
+      "main": [
+        [
+          {
+            "node": "توحيد نص الورقة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "توحيد نص الورقة": {
+      "main": [
+        [
+          {
+            "node": "جلب الأقسام",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "جلب الأقسام": {
+      "main": [
+        [
+          {
+            "node": "استرجاع قواعد التوجيه (RAG)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings bge-m3": {
+      "ai_embedding": [
+        [
+          {
+            "node": "استرجاع قواعد التوجيه (RAG)",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "استرجاع قواعد التوجيه (RAG)": {
+      "main": [
+        [
+          {
+            "node": "بناء طلب التصنيف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "بناء طلب التصنيف": {
+      "main": [
+        [
+          {
+            "node": "فهم الورقة وتصنيفها",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama qwen2.5 (JSON)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "فهم الورقة وتصنيفها",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فهم الورقة وتصنيفها": {
+      "main": [
+        [
+          {
+            "node": "التحقق وتحديد الجهة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "التحقق وتحديد الجهة": {
+      "main": [
+        [
+          {
+            "node": "أرشفة الورقة",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "إرسال الورقة للقسم",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "أرشفة الورقة": {
+      "main": [
+        [
+          {
+            "node": "انتظار الاثنين",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "إرسال الورقة للقسم": {
+      "main": [
+        [
+          {
+            "node": "انتظار الاثنين",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "انتظار الاثنين": {
+      "main": [
+        [
+          {
+            "node": "صياغة الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "صياغة الرد": {
+      "main": [
+        [
+          {
+            "node": "إرسال الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Damascus",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": []
+}

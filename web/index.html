@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>السكرتيرة الذكية — عيادة الشفاء</title>
+<style>
+  :root{
+    --bg:#f3f6f8; --card:#fff; --ink:#1d2b36; --muted:#6b7c8a; --line:#e3e9ee;
+    --brand:#0f766e; --brand-2:#14b8a6; --brand-soft:#e6f6f4; --warn:#b45309; --warn-soft:#fef3e2;
+    --danger:#b91c1c; --danger-soft:#fdecec; --ok:#15803d; --ok-soft:#e8f6ec; --violet:#6d28d9; --violet-soft:#f1ebfd;
+    --radius:14px; --shadow:0 1px 2px rgba(16,24,40,.06),0 2px 8px rgba(16,24,40,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:"Segoe UI",Tahoma,"Noto Sans Arabic",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  header{display:flex;align-items:center;gap:14px;padding:14px 24px;background:linear-gradient(90deg,#0f766e,#0e7490);color:#fff}
+  .logo{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.15);display:grid;place-items:center;font-size:22px}
+  header h1{font-size:19px;margin:0}
+  header p{margin:2px 0 0;font-size:12.5px;opacity:.85}
+  .stack{margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap}
+  .pill{font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.14);display:flex;align-items:center;gap:6px}
+  .dot{width:7px;height:7px;border-radius:50%;background:#a7f3d0}
+  .dot.off{background:#fca5a5}
+  main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);gap:18px;padding:18px 24px;height:calc(100% - 70px)}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  /* ---------- chat ---------- */
+  .chat-head{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+  .chat-head h2{font-size:16px;margin:0}
+  .chat-head span{font-size:12.5px;color:var(--muted)}
+  .msgs{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+  .msg{max-width:82%;display:flex;flex-direction:column;gap:6px}
+  .msg.user{align-self:flex-start}
+  .msg.bot{align-self:flex-end}
+  .bubble{padding:11px 15px;border-radius:16px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+  .user .bubble{background:var(--brand);color:#fff;border-bottom-right-radius:4px}
+  .bot .bubble{background:#f1f5f8;border-bottom-left-radius:4px}
+  .bot.err .bubble{background:var(--danger-soft);color:var(--danger)}
+  .meta{font-size:11.5px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .user .meta{justify-content:flex-start}
+  .tag{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:11.5px;background:var(--brand-soft);color:var(--brand);font-weight:600}
+  .tag.voice{background:var(--violet-soft);color:var(--violet)}
+  .tag.doc{background:var(--warn-soft);color:var(--warn)}
+  details.nlu{font-size:12.5px;background:#fbfcfd;border:1px dashed var(--line);border-radius:10px;padding:6px 10px}
+  details.nlu summary{cursor:pointer;color:var(--muted);user-select:none}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin-top:8px}
+  .kv b{color:var(--muted);font-weight:500}
+  .kv code{font-family:Consolas,monospace;font-size:12px;direction:ltr;unicode-bidi:plaintext}
+  .typing{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px}
+  .typing i{width:7px;height:7px;border-radius:50%;background:var(--brand-2);display:inline-block;animation:b 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+  @keyframes b{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 18px 10px}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer;color:var(--ink);font-family:inherit}
+  .chip:hover{border-color:var(--brand-2);background:var(--brand-soft)}
+  .composer{border-top:1px solid var(--line);padding:12px;display:flex;gap:8px;align-items:flex-end}
+  textarea{flex:1;resize:none;border:1px solid var(--line);border-radius:12px;padding:11px 14px;font:inherit;max-height:140px;min-height:46px;outline:none}
+  textarea:focus{border-color:var(--brand-2);box-shadow:0 0 0 3px rgba(20,184,166,.15)}
+  .btn{height:46px;min-width:46px;border-radius:12px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:19px;display:grid;place-items:center;color:var(--ink);font-family:inherit}
+  .btn:hover{background:#f6f8fa}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;padding:0 18px;font-size:15px;font-weight:600}
+  .btn.primary:hover{background:#0d6b64}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .btn.rec{background:var(--danger);border-color:var(--danger);color:#fff;animation:pulse 1.2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(185,28,28,.45)}100%{box-shadow:0 0 0 12px rgba(185,28,28,0)}}
+  .rec-time{font-size:12px;color:var(--danger);min-width:36px;align-self:center}
+  /* ---------- dashboard ---------- */
+  .dash-head{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+  .dash-head h2{font-size:16px;margin:0}
+  .dash-head input{margin-inline-start:auto;border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;font-size:13px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 16px}
+  .stat{background:#f7fafb;border-radius:10px;padding:8px 10px;text-align:center}
+  .stat b{display:block;font-size:20px;color:var(--brand)}
+  .stat span{font-size:11.5px;color:var(--muted)}
+  .tabs{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line)}
+  .tab{border:0;background:none;padding:9px 10px;font:inherit;font-size:13.5px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+  .tab.on{color:var(--brand);border-color:var(--brand);font-weight:600}
+  .list{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;align-items:flex-start;transition:background .6s}
+  .row.flash{background:#fff7d6}
+  .time{font-weight:700;font-family:Consolas,monospace;direction:ltr;color:var(--brand);min-width:48px;text-align:center;font-size:14px}
+  .row .main{flex:1;min-width:0}
+  .row .t1{font-weight:600;font-size:14px}
+  .row .t2{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .badge{font-size:11px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .b-scheduled,.b-open{background:var(--brand-soft);color:var(--brand)}
+  .b-cancelled{background:var(--danger-soft);color:var(--danger)}
+  .b-done,.b-sent{background:var(--ok-soft);color:var(--ok)}
+  .b-pending{background:var(--warn-soft);color:var(--warn)}
+  .b-high{background:var(--danger-soft);color:var(--danger)}
+  .empty{color:var(--muted);text-align:center;padding:30px 10px;font-size:13.5px}
+  .foot{padding:8px 14px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .foot a{color:var(--brand)}
+  /* ---------- views nav ---------- */
+  .views{margin-inline-start:auto;display:flex;gap:6px;background:rgba(255,255,255,.12);padding:4px;border-radius:12px}
+  .view{border:0;background:none;color:#e6fffb;font:inherit;font-size:14px;padding:8px 14px;border-radius:9px;cursor:pointer}
+  .view.on{background:#fff;color:var(--brand);font-weight:700}
+  [hidden]{display:none!important}
+  /* ---------- doctors ---------- */
+  .docs{grid-template-columns:minmax(0,1.5fr) minmax(340px,1fr)}
+  .count{margin-inline-start:auto;font-size:13px;color:var(--muted)}
+  .doc-list{gap:10px;padding:14px}
+  .doc{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:start}
+  .doc.editing{border-color:var(--brand-2);background:var(--brand-soft)}
+  .avatar{width:44px;height:44px;border-radius:12px;background:var(--brand-soft);color:var(--brand);display:grid;place-items:center;font-size:22px}
+  .doc .t1{font-weight:700;font-size:15.5px}
+  .doc .t2{font-size:13px;color:var(--muted);margin-top:3px;line-height:1.7}
+  .doc .badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .doc .ops{display:flex;gap:6px}
+  .doc .ops button{height:34px;min-width:34px;font-size:14px;border-radius:9px}
+  .form{padding:14px 16px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+  .form label{display:flex;flex-direction:column;gap:5px;font-size:13.5px;color:var(--muted)}
+  .form label small{font-size:11.5px}
+  .form input,.form select{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;font-size:14.5px;color:var(--ink);background:#fff;outline:none}
+  .form input:focus,.form select:focus{border-color:var(--brand-2);box-shadow:0 0 0 3px rgba(20,184,166,.15)}
+  .form .lbl{font-size:13.5px;color:var(--muted)}
+  .daypick{display:flex;flex-wrap:wrap;gap:6px}
+  .daypick button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
+  .daypick button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .actions{display:flex;gap:8px}
+  .actions .btn{font-size:15px;padding:0 20px}
+  .formmsg{font-size:13.5px;min-height:20px;line-height:1.6}
+  .formmsg.ok{color:var(--ok)}.formmsg.err{color:var(--danger)}
+  .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:12px;font-size:14px;box-shadow:var(--shadow);z-index:20}
+  @media (max-width:980px){main,.docs{grid-template-columns:1fr;height:auto}.row3{grid-template-columns:1fr 1fr}.card{min-height:520px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🩺</div>
+  <div>
+    <h1>السكرتيرة الافتراضية الذكية</h1>
+    <p>عيادة الشفاء التخصصية · إدارة المواعيد والمهام بفهم اللغة الطبيعية</p>
+  </div>
+  <nav class="views">
+    <button class="view on" data-v="chat">💬 المحادثة والجدول</button>
+    <button class="view" data-v="doctors">👨‍⚕️ الأطباء</button>
+  </nav>
+</header>
+
+<main id="view-chat">
+  <!-- ===== المحادثة ===== -->
+  <section class="card">
+    <div class="chat-head">
+      <h2>💬 المحادثة</h2>
+      <span>اكتبي أو تكلمي بلغة عادية، أو ارفعي ورقة</span>
+    </div>
+    <div class="msgs" id="msgs"></div>
+    <div class="chips" id="chips"></div>
+    <div class="composer">
+      <textarea id="input" rows="1" placeholder="مثال: احجزي موعد للمريض أحمد محمد مع دكتور الأسنان يوم الأحد الساعة 10 صباحاً"></textarea>
+      <span class="rec-time" id="recTime" hidden></span>
+      <button class="btn" id="mic" title="تسجيل صوتي">🎤</button>
+      <button class="btn" id="attach" title="رفع ورقة (PDF / صورة / نص)">📎</button>
+      <input type="file" id="file" accept=".pdf,.txt,.png,.jpg,.jpeg,.webp" hidden>
+      <button class="btn primary" id="send">إرسال</button>
+    </div>
+  </section>
+
+  <!-- ===== لوحة الجدول ===== -->
+  <section class="card">
+    <div class="dash-head">
+      <h2>📅 الجدول</h2>
+      <input type="date" id="day">
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="s-appt">–</b><span>مواعيد هذا اليوم</span></div>
+      <div class="stat"><b id="s-task">–</b><span>مهام مفتوحة</span></div>
+      <div class="stat"><b id="s-rem">–</b><span>تذكيرات قادمة</span></div>
+      <div class="stat"><b id="s-doc">–</b><span>أوراق موجّهة</span></div>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-k="appointments">المواعيد</button>
+      <button class="tab" data-k="tasks">المهام</button>
+      <button class="tab" data-k="reminders">التذكيرات</button>
+      <button class="tab" data-k="documents">الأوراق</button>
+    </div>
+    <div class="list" id="list"></div>
+    <div class="foot">
+      <span id="updated">—</span>
+    </div>
+  </section>
+</main>
+
+<!-- ===== الأطباء ===== -->
+<main id="view-doctors" class="docs" hidden>
+  <section class="card">
+    <div class="dash-head">
+      <h2>👨‍⚕️ أطباء العيادة</h2>
+      <span class="count" id="docCount"></span>
+    </div>
+    <div class="list doc-list" id="docList"><div class="empty">جارِ التحميل...</div></div>
+  </section>
+
+  <section class="card">
+    <div class="dash-head"><h2 id="formTitle">➕ إضافة طبيب</h2></div>
+    <form id="docForm" class="form" autocomplete="off">
+      <input type="hidden" name="id">
+      <label>اسم الطبيب<input name="name" placeholder="مثال: باسل الحموي" required></label>
+      <label>الاختصاص<input name="specialty" placeholder="مثال: طب العيون" required></label>
+      <label>كلمات يستخدمها المراجعون للإشارة إليه <small>(اختياري)</small>
+        <input name="keywords" placeholder="مثال: عيون، نظر، نظارات، دكتور العيون"></label>
+      <label>البريد الإلكتروني للتذكيرات<input name="email" type="email" placeholder="doctor@clinic.local"></label>
+      <div class="lbl">أيام الدوام</div>
+      <div class="daypick" id="days"></div>
+      <div class="row3">
+        <label>من الساعة<input name="work_start" type="time" value="09:00" required></label>
+        <label>إلى الساعة<input name="work_end" type="time" value="17:00" required></label>
+        <label>مدة الموعد
+          <select name="slot_minutes"><option>15</option><option>20</option><option selected>30</option><option>45</option><option>60</option></select>
+        </label>
+      </div>
+      <div class="formmsg" id="formMsg"></div>
+      <div class="actions">
+        <button type="submit" class="btn primary" id="saveDoc">حفظ</button>
+        <button type="button" class="btn" id="cancelEdit" hidden>إلغاء التعديل</button>
+      </div>
+    </form>
+  </section>
+</main>
+
+<script>
+const API = (location.port === '5678') ? location.origin + '/webhook' : 'http://localhost:5678/webhook';
+const SESSION = (() => {           // قد تكون localStorage محظورة إذا عُرضت الصفحة داخل sandbox
+  try { return (localStorage.sid ||= 's-' + Math.random().toString(36).slice(2, 10)); }
+  catch (e) { return 's-' + Math.random().toString(36).slice(2, 10); }
+})();
+const $ = s => document.querySelector(s);
+const msgs = $('#msgs'), input = $('#input');
+
+const INTENTS = {
+  book_appointment: 'حجز موعد', cancel_appointment: 'إلغاء موعد', reschedule_appointment: 'تعديل موعد',
+  list_appointments: 'عرض الجدول', check_availability: 'الأوقات المتاحة', add_task: 'إضافة مهمة',
+  list_tasks: 'عرض المهام', complete_task: 'إنجاز مهمة', set_reminder: 'تذكير', list_reminders: 'عرض التذكيرات',
+  question: 'سؤال (RAG)', smalltalk: 'محادثة', unknown: 'غير محدد', document: 'قراءة ورقة'
+};
+const FIELDS = {
+  intent:'النية', patient_name:'اسم المريض', doctor:'الطبيب', doctor_id:'رقم الطبيب', date:'التاريخ', time:'الوقت',
+  new_date:'التاريخ الجديد', new_time:'الوقت الجديد', task_title:'المهمة', priority:'الأولوية', due_date:'تاريخ الاستحقاق',
+  reminder_text:'نص التذكير', remind_at:'وقت التذكير', in_minutes:'بعد (دقيقة)', rag_sources:'مصادر RAG',
+  doc_type:'نوع الورقة', department:'الجهة', title:'العنوان', summary:'الملخص', urgency:'الأهمية', transcript:'النص المحوَّل'
+};
+
+const EXAMPLES = [
+  'احجزي موعد للمريض أحمد محمد مع دكتور الأسنان يوم الأحد الساعة 10 صباحاً',
+  'ما هي مواعيد اليوم؟',
+  'شو الأوقات الفاضية عند دكتورة الأطفال بكرا؟',
+  'أضيفي مهمة: طلب مواد تعقيم من المورد، أولوية عالية',
+  'ذكّريني بعد دقيقتين أتصل بالمختبر',
+  'كم سعر معاينة الاختصاص؟ وهل تتعاملون مع التأمين؟'
+];
+
+/* ---------------- chat rendering ---------------- */
+function esc(s){return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function addMsg(role, text, opts = {}) {
+  const el = document.createElement('div');
+  el.className = 'msg ' + role + (opts.error ? ' err' : '');
+  let meta = '';
+  if (role === 'user') {
+    meta = `<div class="meta">${opts.voice ? '<span class="tag voice">🎤 صوت → نص</span>' : ''}${opts.doc ? '<span class="tag doc">📄 ورقة</span>' : ''}</div>`;
+  }
+  el.innerHTML = `<div class="bubble">${esc(text)}</div>` + meta;
+  if (opts.nlu) el.appendChild(nluBox(opts.nlu));
+  msgs.appendChild(el); msgs.scrollTop = msgs.scrollHeight;
+  return el;
+}
+function fmtVal(v){
+  if (v === null || v === undefined || v === '') return null;
+  if (Array.isArray(v)) return v.length ? v.join('، ') : null;
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+}
+function nluBox(nlu) {
+  const d = document.createElement('details'); d.className = 'nlu';
+  const intent = INTENTS[nlu.intent] || nlu.intent || '—';
+  const secs = nlu.ms ? (nlu.ms / 1000).toFixed(1) + ' ث' : '';
+  let rows = '';
+  for (const [k, v] of Object.entries(nlu.extracted || {})) {
+    const s = fmtVal(v); if (s === null || k === 'intent' || k === 'answer') continue;
+    rows += `<b>${esc(FIELDS[k] || k)}</b><code>${esc(s)}</code>`;
+  }
+  d.innerHTML = `<summary><span class="tag">${esc(intent)}</span> ما فهمته السكرتيرة ${secs ? '· ' + secs : ''}</summary>
+    <div class="kv">${rows || '<b>—</b><span>لا توجد حقول</span>'}</div>`;
+  return d;
+}
+function typing(label) {
+  const el = document.createElement('div'); el.className = 'msg bot';
+  el.innerHTML = `<div class="bubble typing"><i></i><i></i><i></i><span>${esc(label)}</span></div>`;
+  msgs.appendChild(el); msgs.scrollTop = msgs.scrollHeight;
+  return el;
+}
+
+/* ---------------- API calls ---------------- */
+async function ask(text, opts = {}) {
+  text = text.trim(); if (!text) return;
+  addMsg('user', text, opts);
+  const t = typing('السكرتيرة تحلل الطلب...');
+  setBusy(true);
+  try {
+    const r = await fetch(API + '/assistant', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({text, session_id: SESSION, channel: opts.voice ? 'voice' : 'text'})});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    t.remove();
+    addMsg('bot', data.reply || '—', {nlu: {intent: data.intent, extracted: data.extracted, ms: data.ms}});
+    loadDash(true, data.focus_date);
+  } catch (e) {
+    t.remove(); addMsg('bot', 'تعذر الاتصال بسير العمل في N8N: ' + e.message, {error:true});
+  } finally { setBusy(false); }
+}
+
+async function sendDoc(file) {
+  addMsg('user', 'رفع ورقة: ' + file.name, {doc:true});
+  const t = typing('قراءة الورقة وتحديد محتواها...');
+  setBusy(true);
+  try {
+    const fd = new FormData(); fd.append('file', file, file.name); fd.append('session_id', SESSION);
+    const r = await fetch(API + '/document', {method:'POST', body: fd});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    t.remove();
+    addMsg('bot', data.reply || '—', {nlu: {intent: 'document', extracted: data.extracted, ms: data.ms}});
+    loadDash(true);
+    switchTab('documents');
+  } catch (e) {
+    t.remove(); addMsg('bot', 'تعذرت قراءة الورقة: ' + e.message, {error:true});
+  } finally { setBusy(false); }
+}
+
+function setBusy(b){ $('#send').disabled = b; $('#attach').disabled = b; $('#mic').disabled = b; }
+
+/* ---------------- voice (recorded in browser, transcribed by Whisper via N8N) ---------------- */
+let recorder = null, chunks = [], recStart = 0, recTimer = null;
+$('#mic').onclick = async () => {
+  if (recorder) { recorder.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    recorder = new MediaRecorder(stream); chunks = [];
+    recorder.ondataavailable = e => chunks.push(e.data);
+    recorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      clearInterval(recTimer); $('#recTime').hidden = true; $('#mic').classList.remove('rec'); $('#mic').textContent = '🎤';
+      recorder = null;
+      const blob = new Blob(chunks, {type: chunks[0]?.type || 'audio/webm'});
+      await transcribe(blob);
+    };
+    recorder.start(); recStart = Date.now();
+    $('#mic').classList.add('rec'); $('#mic').textContent = '■'; $('#recTime').hidden = false;
+    recTimer = setInterval(() => { const s = Math.floor((Date.now() - recStart) / 1000); $('#recTime').textContent = '0:' + String(s).padStart(2, '0'); }, 250);
+  } catch (e) {
+    const hint = e.name === 'SecurityError' ? '\nلاستخدام الصوت افتحي الواجهة من الملف web/index.html مباشرة.' : '';
+    addMsg('bot', 'لا يمكن الوصول إلى الميكروفون: ' + e.message + hint, {error:true});
+  }
+};
+
+async function toWav16k(blob) {
+  const buf = await blob.arrayBuffer();
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const decoded = await ctx.decodeAudioData(buf); ctx.close();
+  const off = new OfflineAudioContext(1, Math.ceil(decoded.duration * 16000), 16000);
+  const src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start();
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const out = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+  const w = (o, s) => [...s].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  w(0,'RIFF'); out.setUint32(4, 36 + pcm.length * 2, true); w(8,'WAVE'); w(12,'fmt ');
+  out.setUint32(16,16,true); out.setUint16(20,1,true); out.setUint16(22,1,true); out.setUint32(24,16000,true);
+  out.setUint32(28,32000,true); out.setUint16(32,2,true); out.setUint16(34,16,true); w(36,'data'); out.setUint32(40, pcm.length * 2, true);
+  for (let i = 0; i < pcm.length; i++) { const s = Math.max(-1, Math.min(1, pcm[i])); out.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true); }
+  return new Blob([out], {type: 'audio/wav'});
+}
+
+async function transcribe(blob) {
+  const t = typing('تحويل الكلام إلى نص (Whisper)...');
+  try {
+    const wav = await toWav16k(blob);
+    const fd = new FormData(); fd.append('audio', wav, 'voice.wav');
+    const r = await fetch(API + '/voice', {method:'POST', body: fd});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    t.remove();
+    if (!data.text) { addMsg('bot', 'لم أسمع كلاماً واضحاً، حاولي مرة أخرى.', {error:true}); return; }
+    await ask(data.text, {voice:true});
+  } catch (e) { t.remove(); addMsg('bot', 'تعذر تحويل الصوت: ' + e.message, {error:true}); }
+}
+
+/* ---------------- dashboard ---------------- */
+let dash = {appointments:[], tasks:[], reminders:[], documents:[]}, tab = 'appointments', prevIds = new Set();
+const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+$('#day').value = today();
+$('#day').onchange = () => loadDash();
+
+async function loadDash(flash = false, focusDate) {
+  if (focusDate && /^\d{4}-\d{2}-\d{2}$/.test(focusDate)) $('#day').value = focusDate;
+  try {
+    const r = await fetch(API + '/dashboard?date=' + $('#day').value);
+    const d = await r.json();
+    const old = prevIds; dash = d;
+    prevIds = new Set([...d.appointments.map(a => 'a' + a.id), ...d.tasks.map(t => 't' + t.id), ...d.reminders.map(x => 'r' + x.id), ...d.documents.map(x => 'd' + x.id)]);
+    $('#s-appt').textContent = d.stats.appointments; $('#s-task').textContent = d.stats.open_tasks;
+    $('#s-rem').textContent = d.stats.pending_reminders; $('#s-doc').textContent = d.stats.documents;
+    $('#updated').textContent = 'آخر تحديث: ' + new Date().toLocaleTimeString('ar-SY');
+
+    renderList(flash ? old : null);
+  } catch (e) { $('#updated').textContent = 'تعذر الاتصال بالنظام — تأكدي من تشغيله'; }
+}
+const ST = {scheduled:'محجوز', cancelled:'ملغى', done:'منتهي', open:'مفتوحة', sent:'أُرسل', pending:'بالانتظار', high:'عالية', normal:'عادية', low:'منخفضة'};
+function renderList(old) {
+  const L = $('#list'); const items = dash[tab] || []; const pre = {appointments:'a', tasks:'t', reminders:'r', documents:'d'}[tab];
+  if (!items.length) { L.innerHTML = `<div class="empty">لا يوجد ${({appointments:'مواعيد في هذا اليوم',tasks:'مهام',reminders:'تذكيرات',documents:'أوراق بعد'})[tab]}</div>`; return; }
+  L.innerHTML = items.map(x => {
+    let h;
+    if (tab === 'appointments') h = `<div class="time">${esc(x.time)}</div><div class="main"><div class="t1">${esc(x.patient)}</div><div class="t2">${esc(x.doctor)} · ${esc(x.specialty)}</div></div><span class="badge b-${x.status}">${ST[x.status]}</span>`;
+    if (tab === 'tasks') h = `<div class="main"><div class="t1">${esc(x.title)}</div><div class="t2">${x.due ? 'الاستحقاق: ' + esc(x.due) : 'بدون موعد'}</div></div>${x.priority === 'high' ? '<span class="badge b-high">عالية</span>' : ''}<span class="badge b-${x.status}">${ST[x.status]}</span>`;
+    if (tab === 'reminders') h = `<div class="time">${esc(x.time)}</div><div class="main"><div class="t1">${esc(x.message)}</div><div class="t2">${esc(x.day)} · إلى ${esc(x.recipient)}</div></div><span class="badge b-${x.sent ? 'sent' : 'pending'}">${x.sent ? 'أُرسل' : 'بالانتظار'}</span>`;
+    if (tab === 'documents') h = `<div class="main"><div class="t1">${esc(x.title || x.filename)}</div><div class="t2">${esc(x.doc_type)} → <b>${esc(x.department)}</b>${x.patient_name ? ' · ' + esc(x.patient_name) : ''}</div><div class="t2">${esc(x.summary)}</div></div>`;
+    const fl = old && !old.has(pre + x.id) ? ' flash' : '';
+    return `<div class="row${fl}">${h}</div>`;
+  }).join('');
+  setTimeout(() => document.querySelectorAll('.row.flash').forEach(r => r.classList.remove('flash')), 2500);
+}
+function switchTab(k){ tab = k; document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.k === k)); renderList(); }
+$('#tabs').onclick = e => { if (e.target.dataset.k) switchTab(e.target.dataset.k); };
+
+/* ---------------- wiring ---------------- */
+$('#send').onclick = () => { const v = input.value; input.value = ''; autosize(); ask(v); };
+input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#send').click(); } });
+const autosize = () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 140) + 'px'; };
+input.addEventListener('input', autosize);
+$('#attach').onclick = () => $('#file').click();
+$('#file').onchange = e => { const f = e.target.files[0]; if (f) sendDoc(f); e.target.value = ''; };
+$('#chips').innerHTML = EXAMPLES.map(x => `<button class="chip">${esc(x)}</button>`).join('');
+$('#chips').onclick = e => { if (e.target.classList.contains('chip')) ask(e.target.textContent); };
+
+addMsg('bot', 'أهلاً بك 👋 أنا السكرتيرة الذكية لعيادة الشفاء.\nأستطيع حجز المواعيد وإلغاءها وتعديلها، وعرض الجدول والأوقات المتاحة، وتسجيل المهام، وضبط التذكيرات، والإجابة عن أسئلة العيادة، وقراءة الأوراق وتوجيهها إلى القسم المناسب.\nاكتبي طلبك بلغة عادية، أو اضغطي 🎤 وتكلمي.');
+loadDash();
+setInterval(() => loadDash(true), 20000);
+
+/* ---------------- التنقل بين الصفحات ---------------- */
+document.querySelectorAll('.view').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.view').forEach(x => x.classList.toggle('on', x === b));
+  $('#view-chat').hidden = b.dataset.v !== 'chat';
+  $('#view-doctors').hidden = b.dataset.v !== 'doctors';
+  if (b.dataset.v === 'doctors') loadDoctors();
+});
+
+/* ---------------- الأطباء ---------------- */
+const WEEK = [6, 0, 1, 2, 3, 4, 5];               // السبت أولاً
+const DAY = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const form = $('#docForm');
+let doctors = [], picked = new Set([0, 1, 2, 3, 4, 6]);
+
+function renderDays() {
+  $('#days').innerHTML = WEEK.map(d => `<button type="button" data-d="${d}" class="${picked.has(d) ? 'on' : ''}">${DAY[d]}</button>`).join('');
+}
+$('#days').onclick = e => {
+  const d = e.target.dataset.d; if (d === undefined) return;
+  picked.has(+d) ? picked.delete(+d) : picked.add(+d); renderDays();
+};
+const t12d = hm => { let [h, m] = hm.split(':').map(Number); const p = h < 12 ? 'ص' : 'م'; if (h > 12) h -= 12; if (h === 0) h = 12; return `${h}:${String(m).padStart(2, '0')} ${p}`; };
+const dayList = arr => WEEK.filter(d => arr.includes(d)).map(d => DAY[d]).join('، ');
+
+async function loadDoctors() {
+  try {
+    const r = await fetch(API + '/doctors'); doctors = (await r.json()).doctors || [];
+    $('#docCount').textContent = doctors.length + ' أطباء';
+    const editing = form.elements.id.value;
+    $('#docList').innerHTML = doctors.length ? doctors.map(d => `
+      <div class="doc${String(d.id) === editing ? ' editing' : ''}">
+        <div class="avatar">👨‍⚕️</div>
+        <div>
+          <div class="t1">${esc(d.name)}</div>
+          <div class="t2">${esc(d.specialty)} · ${esc(d.email)}</div>
+          <div class="t2">📅 ${esc(dayList(d.work_days))}<br>🕘 من ${t12d(d.work_start)} إلى ${t12d(d.work_end)} · الموعد ${d.slot_minutes} دقيقة</div>
+          <div class="badges"><span class="badge b-scheduled">اليوم: ${d.today}</span><span class="badge b-pending">مواعيد قادمة: ${d.upcoming}</span></div>
+        </div>
+        <div class="ops">
+          <button class="btn" title="تعديل" data-edit="${d.id}">✏️</button>
+          <button class="btn" title="حذف" data-del="${d.id}">🗑️</button>
+        </div>
+      </div>`).join('') : '<div class="empty">لا يوجد أطباء بعد. أضيفي أول طبيب من النموذج.</div>';
+  } catch (e) { $('#docList').innerHTML = '<div class="empty">تعذر تحميل الأطباء — تأكدي من تشغيل النظام</div>'; }
+}
+
+function resetForm() {
+  form.reset(); form.elements.id.value = ''; picked = new Set([0, 1, 2, 3, 4, 6]); renderDays();
+  $('#formTitle').textContent = '➕ إضافة طبيب'; $('#cancelEdit').hidden = true;
+}
+function msg(text, ok) { const m = $('#formMsg'); m.textContent = text; m.className = 'formmsg ' + (ok ? 'ok' : 'err'); }
+function toast(text) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = text; document.body.appendChild(t); setTimeout(() => t.remove(), 3500); }
+
+$('#docList').onclick = async e => {
+  const ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
+  if (ed) {
+    const d = doctors.find(x => x.id == ed.dataset.edit); if (!d) return;
+    form.elements.id.value = d.id; form.elements.name.value = d.name.replace(/^د\.\s*/, ''); form.elements.specialty.value = d.specialty;
+    form.elements.keywords.value = d.keywords; form.elements.email.value = d.email; form.elements.work_start.value = d.work_start; form.elements.work_end.value = d.work_end;
+    form.elements.slot_minutes.value = String(d.slot_minutes); picked = new Set(d.work_days); renderDays();
+    $('#formTitle').textContent = '✏️ تعديل ' + d.name; $('#cancelEdit').hidden = false; msg('', true); loadDoctors();
+  }
+  if (del) {
+    const d = doctors.find(x => x.id == del.dataset.del); if (!d) return;
+    if (!confirm(`هل تريدين حذف ${d.name} من قائمة الأطباء؟`)) return;
+    const r = await (await fetch(API + '/doctors-delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: d.id }) })).json();
+    toast(r.message); if (r.ok && form.elements.id.value == d.id) resetForm(); loadDoctors();
+  }
+};
+$('#cancelEdit').onclick = () => { resetForm(); msg('', true); loadDoctors(); };
+
+form.onsubmit = async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(form)); body.work_days = [...picked];
+  $('#saveDoc').disabled = true; msg('جارِ الحفظ...', true);
+  try {
+    const r = await (await fetch(API + '/doctors-save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+    msg(r.message, r.ok);
+    if (r.ok) { resetForm(); loadDoctors(); }
+  } catch (err) { msg('تعذر الحفظ: ' + err.message, false); }
+  finally { $('#saveDoc').disabled = false; }
+};
+renderDays();
+</script>
+</body>
+</html>

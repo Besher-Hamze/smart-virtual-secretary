@@ -1,0 +1,333 @@
+{
+  "id": "wfInterface00001",
+  "name": "5. الواجهة ولوحة الجدول وتحويل الصوت",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "app",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "4773311d-4d55-5670-a900-5d3b1e450000",
+      "name": "فتح الواجهة",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "47455244-66d0-58e6-b767-7c1e154400ca"
+    },
+    {
+      "parameters": {
+        "fileSelector": "D:/n8n-project/web/index.html",
+        "options": {}
+      },
+      "id": "13bd4d9b-78ae-5054-a25c-e547dfb6cd01",
+      "name": "قراءة صفحة الواجهة",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "binary",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      },
+      "id": "5e2116cc-fb3b-5a31-a83a-044d4e8da1bb",
+      "name": "عرض الصفحة",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "dashboard",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "87d605ab-6137-5c8a-9562-77e600902b62",
+      "name": "طلب لوحة الجدول",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        420
+      ],
+      "webhookId": "695bba5a-b527-5ce3-8c14-8c543160ee7a"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT json_build_object(\n  'date', $1::date,\n  'appointments', COALESCE((SELECT json_agg(json_build_object('id', a.id, 'time', to_char(a.starts_at, 'HH24:MI'), 'patient', p.full_name,\n        'doctor', d.name, 'specialty', d.specialty, 'status', a.status) ORDER BY a.starts_at)\n     FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN doctors d ON d.id = a.doctor_id\n     WHERE a.starts_at::date = $1::date), '[]'::json),\n  'tasks', COALESCE((SELECT json_agg(json_build_object('id', id, 'title', title, 'priority', priority, 'status', status,\n        'due', to_char(due_at, 'YYYY-MM-DD HH24:MI')) ORDER BY status DESC, (priority = 'high') DESC, id DESC)\n     FROM (SELECT * FROM tasks ORDER BY id DESC LIMIT 40) t), '[]'::json),\n  'reminders', COALESCE((SELECT json_agg(json_build_object('id', id, 'message', message, 'recipient', recipient,\n        'time', to_char(remind_at, 'HH24:MI'), 'day', to_char(remind_at, 'YYYY-MM-DD'), 'sent', sent_at IS NOT NULL) ORDER BY remind_at DESC)\n     FROM (SELECT * FROM reminders ORDER BY remind_at DESC LIMIT 40) r), '[]'::json),\n  'documents', COALESCE((SELECT json_agg(json_build_object('id', x.id, 'filename', x.filename, 'title', x.title, 'doc_type', x.doc_type,\n        'summary', x.summary, 'patient_name', x.patient_name, 'department', dp.name) ORDER BY x.id DESC)\n     FROM (SELECT * FROM documents ORDER BY id DESC LIMIT 30) x LEFT JOIN departments dp ON dp.id = x.department_id), '[]'::json),\n  'stats', json_build_object(\n     'appointments', (SELECT count(*) FROM appointments WHERE status = 'scheduled' AND starts_at::date = $1::date),\n     'open_tasks', (SELECT count(*) FROM tasks WHERE status = 'open'),\n     'pending_reminders', (SELECT count(*) FROM reminders WHERE sent_at IS NULL),\n     'documents', (SELECT count(*) FROM documents))\n) AS d;",
+        "options": {
+          "queryReplacement": "={{ [ /^\\d{4}-\\d{2}-\\d{2}$/.test($json.query.date || '') ? $json.query.date : $now.setZone('Asia/Damascus').toISODate() ] }}"
+        }
+      },
+      "id": "a07264e7-489f-5ab5-9168-63cf8cb51442",
+      "name": "جلب بيانات اليوم",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        420
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.d }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "afab1fc1-6fbe-58a7-b888-205042975dca",
+      "name": "إرسال بيانات اللوحة",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "voice",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "4d72fd2c-fdc9-5ac6-a978-aab876910ee1",
+      "name": "استقبال التسجيل الصوتي",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        640
+      ],
+      "webhookId": "df5f92dd-a4b0-5c24-9186-2d4f8480e98a"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8080/inference",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "audio"
+            },
+            {
+              "name": "language",
+              "value": "ar"
+            },
+            {
+              "name": "response_format",
+              "value": "json"
+            },
+            {
+              "name": "temperature",
+              "value": "0"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "ce85ba45-a269-5cbc-924f-4e21e658cd28",
+      "name": "تحويل الكلام إلى نص (Whisper)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// تنظيف النص الناتج من Whisper\nconst j = $input.first().json;\nlet text = String(j.text || '').replace(/\\[[^\\]]*\\]|\\([^)]*\\)/g, ' ').replace(/\\s+/g, ' ').trim();\nreturn [{ json: { text } }];"
+      },
+      "id": "c96048af-19e0-5d1e-8b4e-8ac7262dd0a0",
+      "name": "تنظيف النص",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "9c01404f-5a18-5c0f-9101-c27c30386eb3",
+      "name": "إرسال النص",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🖥️ الواجهة\n- **/webhook/app** صفحة السكرتيرة\n- **/webhook/dashboard** بيانات الجدول\n- **/webhook/voice** تحويل الصوت إلى نص محلياً عبر Whisper",
+        "width": 700,
+        "height": 200,
+        "color": 7
+      },
+      "id": "f07b7efb-cfa1-5d6e-9154-f08e087e2a27",
+      "name": "ملاحظة 10",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -40
+      ]
+    }
+  ],
+  "connections": {
+    "فتح الواجهة": {
+      "main": [
+        [
+          {
+            "node": "قراءة صفحة الواجهة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة صفحة الواجهة": {
+      "main": [
+        [
+          {
+            "node": "عرض الصفحة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "طلب لوحة الجدول": {
+      "main": [
+        [
+          {
+            "node": "جلب بيانات اليوم",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "جلب بيانات اليوم": {
+      "main": [
+        [
+          {
+            "node": "إرسال بيانات اللوحة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "استقبال التسجيل الصوتي": {
+      "main": [
+        [
+          {
+            "node": "تحويل الكلام إلى نص (Whisper)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تحويل الكلام إلى نص (Whisper)": {
+      "main": [
+        [
+          {
+            "node": "تنظيف النص",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تنظيف النص": {
+      "main": [
+        [
+          {
+            "node": "إرسال النص",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Damascus",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": []
+}

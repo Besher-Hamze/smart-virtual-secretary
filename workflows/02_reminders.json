@@ -1,0 +1,301 @@
+{
+  "id": "wfReminders00001",
+  "name": "2. التذكيرات التلقائية وجدول اليوم",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "c3f5e61c-5f7b-5cb2-a56c-36c9b5c1443c",
+      "name": "كل دقيقة",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- يحجز التذكيرات المستحقة ويعلّمها كمُرسلة (آمن عند التشغيل المتكرر)\nUPDATE reminders SET sent_at = now()\nWHERE id IN (SELECT id FROM reminders WHERE sent_at IS NULL AND remind_at <= now() ORDER BY remind_at LIMIT 20 FOR UPDATE SKIP LOCKED)\nRETURNING id, message, recipient, to_char(remind_at, 'YYYY-MM-DD HH24:MI') AS at, appointment_id, task_id;",
+        "options": {}
+      },
+      "id": "7f96259a-918e-51c8-a0b5-f92724b6cf36",
+      "name": "جلب التذكيرات المستحقة",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7e00b519-f558-424b-9e18-982facfe53a3",
+              "leftValue": "={{ $json.id }}",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "0511cb92-9bb0-5b5f-97c1-c1efddc46de7",
+      "name": "يوجد تذكير مستحق؟",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "السكرتيرة الذكية <assistant@clinic.local>",
+        "toEmail": "={{ $json.recipient }}",
+        "subject": "=🔔 تذكير: {{ $json.message }}",
+        "emailFormat": "html",
+        "html": "=<div dir=\"rtl\" style=\"font-family:Tahoma,Arial;font-size:15px\">\n<h2 style=\"color:#0f766e\">🔔 تذكير من السكرتيرة الذكية</h2>\n<p style=\"font-size:16px\"><b>{{ $json.message }}</b></p>\n<p style=\"color:#666\">الموعد المجدول للتذكير: {{ $json.at }}</p>\n<hr><p style=\"color:#999;font-size:12px\">عيادة الشفاء التخصصية · أُرسل تلقائياً عبر N8N</p></div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "b7a41785-bb6c-595e-b39f-c9ed9741c61a",
+      "name": "إرسال التذكير بالبريد",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "smtpMailpit00001",
+          "name": "Mailpit SMTP (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "8e35d451-d9eb-5914-a263-92b5efc61664",
+      "name": "كل صباح 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT d.name AS doctor, d.email,\n       json_agg(json_build_object('hm', to_char(a.starts_at, 'HH24:MI'), 'patient', p.full_name) ORDER BY a.starts_at) AS items\nFROM appointments a JOIN doctors d ON d.id = a.doctor_id JOIN patients p ON p.id = a.patient_id\nWHERE a.status = 'scheduled' AND a.starts_at::date = current_date\nGROUP BY d.name, d.email;",
+        "options": {}
+      },
+      "id": "74cbfe63-2b09-523c-b9c7-c5a812b6beaa",
+      "name": "جدول اليوم لكل طبيب",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        560
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9a249315-b92e-4bb4-9020-9903984768a7",
+              "leftValue": "={{ $json.email }}",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "6a0aa1fd-a2cb-5eb4-8d4f-9f0d0233fbae",
+      "name": "يوجد مواعيد اليوم؟",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "السكرتيرة الذكية <assistant@clinic.local>",
+        "toEmail": "={{ $json.email }}",
+        "subject": "=📅 جدول مواعيدك اليوم ({{ $json.items.length }})",
+        "emailFormat": "html",
+        "html": "=<div dir=\"rtl\" style=\"font-family:Tahoma,Arial;font-size:15px\">\n<h2 style=\"color:#0f766e\">📅 جدول مواعيدك اليوم — {{ $json.doctor }}</h2>\n<table cellpadding=\"8\" style=\"border-collapse:collapse\">{{ $json.items.map(i => '<tr><td style=\"border-bottom:1px solid #eee\"><b>' + i.hm + '</b></td><td style=\"border-bottom:1px solid #eee\">' + i.patient + '</td></tr>').join('') }}</table>\n<p>عدد المواعيد: {{ $json.items.length }}</p>\n<hr><p style=\"color:#999;font-size:12px\">عيادة الشفاء التخصصية · أُرسل تلقائياً عبر N8N</p></div>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "442148dc-5b5c-5d60-958f-51d45036f182",
+      "name": "إرسال الجدول للطبيب",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        560
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "smtpMailpit00001",
+          "name": "Mailpit SMTP (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## 🔔 التذكيرات\nيفحص قاعدة البيانات كل دقيقة ويرسل التذكيرات التي حان وقتها بالبريد، وكل صباح يرسل لكل طبيب جدول مواعيده.",
+        "width": 700,
+        "height": 180,
+        "color": 6
+      },
+      "id": "4b7b3c13-b353-55e9-bad4-61ba94bc101f",
+      "name": "ملاحظة 8",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        60
+      ]
+    }
+  ],
+  "connections": {
+    "كل دقيقة": {
+      "main": [
+        [
+          {
+            "node": "جلب التذكيرات المستحقة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "جلب التذكيرات المستحقة": {
+      "main": [
+        [
+          {
+            "node": "يوجد تذكير مستحق؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "يوجد تذكير مستحق؟": {
+      "main": [
+        [
+          {
+            "node": "إرسال التذكير بالبريد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "كل صباح 8:00": {
+      "main": [
+        [
+          {
+            "node": "جدول اليوم لكل طبيب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "جدول اليوم لكل طبيب": {
+      "main": [
+        [
+          {
+            "node": "يوجد مواعيد اليوم؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "يوجد مواعيد اليوم؟": {
+      "main": [
+        [
+          {
+            "node": "إرسال الجدول للطبيب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Damascus",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": []
+}

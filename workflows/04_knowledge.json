@@ -1,0 +1,388 @@
+{
+  "id": "wfKnowledge00001",
+  "name": "4. بناء قاعدة المعرفة (RAG)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "7765f387-d2d9-5a3e-aa5d-540bf62d2dc7",
+      "name": "تشغيل يدوي",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "ingest",
+        "responseMode": "lastNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "15c745d5-cc27-5c0b-9214-e45964706afa",
+      "name": "تشغيل عبر الرابط",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        500
+      ],
+      "webhookId": "5baff0b4-5a3e-5934-827e-6b99aa0d6455"
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "http://127.0.0.1:6333/collections/clinic_knowledge",
+        "options": {}
+      },
+      "id": "a57530f3-bcae-5e21-97db-6eb4c46c5726",
+      "name": "حذف المجموعة القديمة",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        400
+      ],
+      "onError": "continueRegularOutput",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT 'doctor' AS source,\n  'الطبيب ' || name || '، الاختصاص: ' || specialty || '. يعالج: ' || keywords || '. أيام الدوام: ' ||\n  (SELECT string_agg((ARRAY['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'])[d + 1], '، ' ORDER BY d) FROM unnest(work_days) d) ||\n  '. ساعات الدوام من ' || to_char(work_start, 'HH24:MI') || ' إلى ' || to_char(work_end, 'HH24:MI') ||\n  '. مدة الموعد ' || slot_minutes || ' دقيقة. البريد: ' || email AS text\nFROM doctors WHERE active\nUNION ALL\nSELECT 'department', 'قسم ' || name || ' (الرمز ' || code || ') يستقبل الأوراق التالية: ' || handles || '. البريد: ' || email FROM departments;",
+        "options": {}
+      },
+      "id": "c93bd5af-73a9-536d-b8ca-87bf7414b3cf",
+      "name": "معلومات الأطباء والأقسام",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        460,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fileSelector": "D:/n8n-project/knowledge/clinic_info.md",
+        "options": {}
+      },
+      "id": "52608a87-d41d-522d-924e-eb2af4823ce9",
+      "name": "قراءة ملف معلومات العيادة",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        460,
+        520
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "text",
+        "destinationKey": "text",
+        "options": {}
+      },
+      "id": "c50e8763-bd10-541b-a953-60666a6d6b62",
+      "name": "استخراج النص",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        680,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// تقسيم ملف المعرفة إلى مقاطع حسب العناوين\nconst out = [];\nfor (const item of $input.all()) {\n  const md = String(item.json.text || '');\n  for (const sec of md.split(/\\n(?=# )/)) {\n    const t = sec.trim(); if (t.length > 20) out.push({ json: { source: 'clinic_info.md', text: t.replace(/^# /, '') } });\n  }\n}\nreturn out;"
+      },
+      "id": "45dd64a0-f486-5977-9141-34cf813e2d55",
+      "name": "تقسيم إلى مقاطع",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        520
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "a1a1c66e-5323-5098-b810-caedeadcc5a1",
+      "name": "دمج المصادر",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1120,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "clinic_knowledge",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "id": "b776a601-cc0b-5d37-9416-77c0eb3660cc",
+      "name": "تخزين في Qdrant",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.1,
+      "position": [
+        1360,
+        400
+      ],
+      "credentials": {
+        "qdrantApi": {
+          "id": "qdrantLocal00001",
+          "name": "Qdrant (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "bge-m3"
+      },
+      "id": "5d761094-dc55-5b12-b4c4-a3bfcd8d7007",
+      "name": "Embeddings bge-m3",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        1300,
+        620
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "ollamaLocal00001",
+          "name": "Ollama (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "source",
+                "value": "={{ $json.source }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "e16f85ce-ea35-5654-9e35-9a323f0bad56",
+      "name": "محمّل المستندات",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "chunkSize": 1500,
+        "chunkOverlap": 0,
+        "options": {}
+      },
+      "id": "57b89109-35a5-5740-a4ec-d52d24548869",
+      "name": "مقسّم النص",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ok: true, chunks: $input.all().length } }];"
+      },
+      "id": "005b4f98-43aa-5c82-a8a7-a8c881544a99",
+      "name": "ملخص",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 📚 قاعدة المعرفة (RAG)\nتجمع معلومات الأطباء والأقسام من PostgreSQL ومعلومات العيادة من ملف نصي، وتحوّلها إلى متجهات عبر **bge-m3** وتخزنها في **Qdrant**. تُشغَّل عند تغيير المعلومات.",
+        "width": 900,
+        "height": 180,
+        "color": 4
+      },
+      "id": "756a6a58-1383-5b64-81c5-7b0b2bd4334c",
+      "name": "ملاحظة 13",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        60
+      ]
+    }
+  ],
+  "connections": {
+    "تشغيل يدوي": {
+      "main": [
+        [
+          {
+            "node": "حذف المجموعة القديمة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تشغيل عبر الرابط": {
+      "main": [
+        [
+          {
+            "node": "حذف المجموعة القديمة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حذف المجموعة القديمة": {
+      "main": [
+        [
+          {
+            "node": "معلومات الأطباء والأقسام",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "قراءة ملف معلومات العيادة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة ملف معلومات العيادة": {
+      "main": [
+        [
+          {
+            "node": "استخراج النص",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "استخراج النص": {
+      "main": [
+        [
+          {
+            "node": "تقسيم إلى مقاطع",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "معلومات الأطباء والأقسام": {
+      "main": [
+        [
+          {
+            "node": "دمج المصادر",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تقسيم إلى مقاطع": {
+      "main": [
+        [
+          {
+            "node": "دمج المصادر",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "دمج المصادر": {
+      "main": [
+        [
+          {
+            "node": "تخزين في Qdrant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings bge-m3": {
+      "ai_embedding": [
+        [
+          {
+            "node": "تخزين في Qdrant",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "محمّل المستندات": {
+      "ai_document": [
+        [
+          {
+            "node": "تخزين في Qdrant",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "مقسّم النص": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "محمّل المستندات",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تخزين في Qdrant": {
+      "main": [
+        [
+          {
+            "node": "ملخص",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Damascus",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": []
+}

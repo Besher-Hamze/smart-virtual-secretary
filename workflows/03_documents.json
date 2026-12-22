@@ -48,7 +48,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "fac864df-5abb-4ff0-854b-6be8aaba0239",
+                    "id": "1101d935-67ee-46b6-951d-a0d00a642d05",
                     "leftValue": "={{ $json.mime }}",
                     "operator": {
                       "type": "string",
@@ -72,7 +72,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "372e9b0c-9bbc-42a6-b60f-a370c411a880",
+                    "id": "05f80e92-81ae-45df-b512-ae02ca7a7a72",
                     "leftValue": "={{ $json.mime }}",
                     "operator": {
                       "type": "string",
@@ -192,7 +192,7 @@
         "mode": "load",
         "qdrantCollection": {
           "__rl": true,
-          "value": "clinic_knowledge",
+          "value": "university_knowledge",
           "mode": "id"
         },
         "prompt": "={{ 'توجيه الأوراق والمستندات: ' + $('توحيد نص الورقة').item.json.text.slice(0, 400) }}",
@@ -237,7 +237,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// يبني طلب التصنيف: الأقسام من قاعدة البيانات + قواعد التوجيه المسترجعة عبر RAG + نص الورقة\nconst doc = $('توحيد نص الورقة').first().json;\nconst deps = $('جلب الأقسام').all().map(i => i.json);\nconst rules = $input.all().map(i => i.json).filter(j => j.document).map(j => '- ' + j.document.pageContent.split('\\n').slice(0, 6).join(' ')).join('\\n');\nconst list = deps.map(d => `${d.code}: ${d.name} — يستقبل: ${d.handles}`).join('\\n');\nconst prompt = `الأقسام المتاحة:\\n${list}\\n\\nقواعد التوجيه في العيادة (مسترجعة من قاعدة المعرفة):\\n${rules}\\n\\nاسم الملف: ${doc.filename}\\nنص الورقة:\\n-----\\n${doc.text || '(لا يوجد نص مقروء)'}\\n-----`;\nreturn [{ json: { prompt } }];"
+        "jsCode": "// يبني طلب التصنيف: الأقسام من قاعدة البيانات + قواعد التوجيه المسترجعة عبر RAG + نص الورقة\nconst doc = $('توحيد نص الورقة').first().json;\nconst deps = $('جلب الأقسام').all().map(i => i.json);\nconst rules = $input.all().map(i => i.json).filter(j => j.document).map(j => '- ' + j.document.pageContent.split('\\n').slice(0, 6).join(' ')).join('\\n');\nconst list = deps.map(d => `${d.code}: ${d.name} — يستقبل: ${d.handles}`).join('\\n');\nconst prompt = `الأقسام المتاحة:\\n${list}\\n\\nقواعد التوجيه في الجامعة (مسترجعة من قاعدة المعرفة):\\n${rules}\\n\\nاسم الملف: ${doc.filename}\\nنص الورقة:\\n-----\\n${doc.text || '(لا يوجد نص مقروء)'}\\n-----`;\nreturn [{ json: { prompt } }];"
       },
       "id": "7da512e6-c13d-5d39-9308-d6cd071686c6",
       "name": "بناء طلب التصنيف",
@@ -256,7 +256,7 @@
           "messageValues": [
             {
               "type": "SystemMessagePromptTemplate",
-              "message": "أنت موظف أرشيف في عيادة. تقرأ نص ورقة وتحدد محتواها والقسم المسؤول عنها. أرجع كائن JSON واحداً فقط بالمفاتيح:\ndoc_type, title, summary, patient_name, department_code, urgency\n\n- doc_type: نوع الورقة بالعربية (مثل: فاتورة، نتيجة تحليل، تقرير أشعة، إحالة طبية، شكوى، طلب إجازة، عقد...).\n- title: عنوان قصير للورقة.\n- summary: ملخص من جملة أو جملتين بالعربية.\n- patient_name: اسم المريض إن وُجد وإلا null.\n- department_code: رمز القسم من القائمة المعطاة فقط، ويُختار حسب نوع الورقة وموضوعها وليس حسب القسم الذي يعمل فيه كاتبها. طلبات الإجازة والشكاوى والعقود والمراسلات الرسمية تذهب دائماً إلى admin.\n- urgency: high أو normal."
+              "message": "أنت موظف أرشيف في مكتب رئيس الجامعة. تقرأ نص ورقة واردة وتحدد محتواها والقسم المسؤول عنها في الجامعة. أرجع كائن JSON واحداً فقط بالمفاتيح:\ndoc_type, title, summary, person_name, department_code, urgency\n\n- doc_type: نوع الورقة بالعربية (مثل: كتاب رسمي، طلب طالب، فاتورة، طلب إجازة، دعوة مؤتمر، مذكرة تفاهم، شكوى...).\n- title: عنوان قصير للورقة.\n- summary: ملخص من جملة أو جملتين بالعربية.\n- person_name: اسم الشخص المعني بالورقة (طالب أو موظف أو مرسل) إن وُجد وإلا null.\n- department_code: رمز القسم من القائمة المعطاة فقط، ويُختار حسب نوع الورقة وموضوعها وليس حسب القسم الذي يعمل فيه كاتبها. طلبات الإجازة وشكاوى الموظفين تذهب إلى hr، وطلبات الطلاب إلى students، والكتب الرسمية والتعاميم إلى presidency.\n- urgency: high أو normal."
             }
           ]
         }
@@ -268,7 +268,10 @@
       "position": [
         1880,
         400
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -297,7 +300,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// يتحقق من التصنيف ويحدد القسم والبريد ويعيد إرفاق الملف الأصلي لإرساله\nconst inp = $input.first().json;\nconst raw = typeof inp.text === 'string' ? inp.text : JSON.stringify(inp.text ?? inp);\nlet x = inp.department_code ? inp : {}; if (!x.department_code) try { x = JSON.parse(raw); } catch (e) { const m = raw.match(/\\{[\\s\\S]*\\}/); try { x = m ? JSON.parse(m[0]) : {}; } catch (e2) {} }\nconst deps = $('جلب الأقسام').all().map(i => i.json);\nconst doc = $('توحيد نص الورقة').first().json;\nconst dep = deps.find(d => d.code === x.department_code) || deps.find(d => d.code === 'reception');\nconst nn = v => (v === null || v === undefined || String(v).trim() === '' || String(v) === 'null') ? null : String(v).trim();\nconst out = {\n  doc_type: nn(x.doc_type) || 'مستند', title: nn(x.title) || doc.filename, summary: nn(x.summary) || '',\n  patient_name: nn(x.patient_name), urgency: x.urgency === 'high' ? 'high' : 'normal',\n  department_id: dep.id, department: dep.name, department_email: dep.email, filename: doc.filename, mime: doc.mime, text: doc.text,\n};\nreturn [{ json: out, binary: $('استقبال الورقة').first().binary }];"
+        "jsCode": "// يتحقق من التصنيف ويحدد القسم والبريد ويعيد إرفاق الملف الأصلي لإرساله\nconst inp = $input.first().json;\nconst raw = typeof inp.text === 'string' ? inp.text : JSON.stringify(inp.text ?? inp);\nlet x = inp.department_code ? inp : {}; if (!x.department_code) try { x = JSON.parse(raw); } catch (e) { const m = raw.match(/\\{[\\s\\S]*\\}/); try { x = m ? JSON.parse(m[0]) : {}; } catch (e2) {} }\nconst deps = $('جلب الأقسام').all().map(i => i.json);\nconst doc = $('توحيد نص الورقة').first().json;\nconst dep = deps.find(d => d.code === x.department_code) || deps.find(d => d.code === 'presidency');\nconst nn = v => (v === null || v === undefined || String(v).trim() === '' || String(v) === 'null') ? null : String(v).trim();\nconst out = {\n  doc_type: nn(x.doc_type) || 'مستند', title: nn(x.title) || doc.filename, summary: nn(x.summary) || '',\n  person_name: nn(x.person_name), urgency: x.urgency === 'high' ? 'high' : 'normal',\n  department_id: dep.id, department: dep.name, department_email: dep.email, filename: doc.filename, mime: doc.mime, text: doc.text,\n};\nreturn [{ json: out, binary: $('استقبال الورقة').first().binary }];"
       },
       "id": "bb4cc509-ff22-5a59-b288-0031a4141968",
       "name": "التحقق وتحديد الجهة",
@@ -311,9 +314,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO documents (filename, mime_type, doc_type, title, summary, patient_name, department_id, extracted_text, routed_at)\nVALUES ($1, $2, $3, $4, $5, $6, $7::int, $8, now()) RETURNING id;",
+        "query": "INSERT INTO documents (filename, mime_type, doc_type, title, summary, person_name, department_id, extracted_text, routed_at)\nVALUES ($1, $2, $3, $4, $5, $6, $7::int, $8, now()) RETURNING id;",
         "options": {
-          "queryReplacement": "={{ [ $json.filename, $json.mime, $json.doc_type, $json.title, $json.summary, $json.patient_name, $json.department_id, $json.text ] }}"
+          "queryReplacement": "={{ [ $json.filename, $json.mime, $json.doc_type, $json.title, $json.summary, $json.person_name, $json.department_id, $json.text ] }}"
         }
       },
       "id": "0b8b5bfe-824b-5e13-8fe5-ac2c6340292a",
@@ -333,11 +336,11 @@
     },
     {
       "parameters": {
-        "fromEmail": "السكرتيرة الذكية <assistant@clinic.local>",
+        "fromEmail": "السكرتيرة الافتراضية - مكتب رئيس الجامعة <office@uni.local>",
         "toEmail": "={{ $json.department_email }}",
         "subject": "={{ ($json.urgency === 'high' ? '🔴 عاجل: ' : '📄 ') + $json.doc_type + ' — ' + $json.title }}",
         "emailFormat": "html",
-        "html": "=<div dir=\"rtl\" style=\"font-family:Tahoma,Arial;font-size:15px\">\n<h2 style=\"color:#0f766e\">📄 ورقة جديدة موجّهة إلى قسم {{ $json.department }}</h2>\n<table cellpadding=\"6\">\n<tr><td><b>النوع</b></td><td>{{ $json.doc_type }}</td></tr>\n<tr><td><b>العنوان</b></td><td>{{ $json.title }}</td></tr>\n<tr><td><b>المريض</b></td><td>{{ $json.patient_name || '—' }}</td></tr>\n<tr><td><b>الأهمية</b></td><td>{{ $json.urgency === 'high' ? '🔴 عاجلة' : 'عادية' }}</td></tr>\n<tr><td><b>الملخص</b></td><td>{{ $json.summary }}</td></tr></table>\n<p>الملف الأصلي مرفق بهذه الرسالة.</p>\n<hr><p style=\"color:#999;font-size:12px\">قرأتها ووجّهتها السكرتيرة الذكية تلقائياً عبر N8N</p></div>",
+        "html": "=<div dir=\"rtl\" style=\"font-family:Tahoma,Arial;font-size:15px\">\n<h2 style=\"color:#0f766e\">📄 ورقة جديدة موجّهة إلى قسم {{ $json.department }}</h2>\n<table cellpadding=\"6\">\n<tr><td><b>النوع</b></td><td>{{ $json.doc_type }}</td></tr>\n<tr><td><b>العنوان</b></td><td>{{ $json.title }}</td></tr>\n<tr><td><b>الشخص المعني</b></td><td>{{ $json.person_name || '—' }}</td></tr>\n<tr><td><b>الأهمية</b></td><td>{{ $json.urgency === 'high' ? '🔴 عاجلة' : 'عادية' }}</td></tr>\n<tr><td><b>الملخص</b></td><td>{{ $json.summary }}</td></tr></table>\n<p>الملف الأصلي مرفق بهذه الرسالة.</p>\n<hr><p style=\"color:#999;font-size:12px\">قرأتها ووجّهتها السكرتيرة الذكية تلقائياً عبر N8N</p></div>",
         "options": {
           "appendAttribution": false,
           "attachments": "file"
@@ -374,7 +377,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const d = $('التحقق وتحديد الجهة').first().json;\nconst reply = `📄 قرأت الورقة \"${d.filename}\".\\n• النوع: ${d.doc_type}\\n• العنوان: ${d.title}` +\n  (d.patient_name ? `\\n• المريض: ${d.patient_name}` : '') +\n  `\\n• الملخص: ${d.summary}\\n\\n📨 تم توجيهها إلى قسم ${d.department} (${d.department_email})${d.urgency === 'high' ? ' كورقة عاجلة 🔴' : ''}، وحُفظت في الأرشيف.`;\nreturn [{ json: { reply, extracted: { doc_type: d.doc_type, title: d.title, summary: d.summary, patient_name: d.patient_name,\n  department: d.department, urgency: d.urgency }, ms: Date.now() - $('بداية المعالجة').first().json.t0 } }];"
+        "jsCode": "const d = $('التحقق وتحديد الجهة').first().json;\nconst reply = `📄 قرأت الورقة \"${d.filename}\".\\n• النوع: ${d.doc_type}\\n• العنوان: ${d.title}` +\n  (d.person_name ? `\\n• الشخص المعني: ${d.person_name}` : '') +\n  `\\n• الملخص: ${d.summary}\\n\\n📨 تم توجيهها إلى قسم ${d.department} (${d.department_email})${d.urgency === 'high' ? ' كورقة عاجلة 🔴' : ''}، وحُفظت في الأرشيف.`;\nreturn [{ json: { reply, extracted: { doc_type: d.doc_type, title: d.title, summary: d.summary, person_name: d.person_name,\n  department: d.department, urgency: d.urgency }, ms: Date.now() - $('بداية المعالجة').first().json.t0 } }];"
       },
       "id": "66c7595e-c77d-560e-8fd6-d14e99a63f6e",
       "name": "صياغة الرد",
@@ -411,7 +414,7 @@
     },
     {
       "parameters": {
-        "content": "## 📄 قراءة الأوراق وتوجيهها\nيستخرج النص (PDF / صورة / نص)، ثم يسترجع قواعد التوجيه عبر RAG، ويحدد النموذج نوع الورقة والمريض والقسم، فيؤرشفها ويرسلها بالبريد للقسم المختص مع المرفق.",
+        "content": "## 📄 قراءة الأوراق وتوجيهها\nيستخرج النص (PDF / صورة / نص)، ثم يسترجع قواعد التوجيه عبر RAG، ويحدد النموذج نوع الورقة والشخص المعني والجهة المختصة، فيؤرشفها ويرسلها بالبريد إلى الجهة مع المرفق.",
         "width": 1100,
         "height": 180,
         "color": 3

@@ -1,6 +1,6 @@
 {
   "id": "wfReminders00001",
-  "name": "2. التذكيرات التلقائية وجدول اليوم",
+  "name": "2. البريد الصادر والإيجاز الصباحي",
   "nodes": [
     {
       "parameters": {
@@ -25,11 +25,11 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "-- يحجز التذكيرات المستحقة ويعلّمها كمُرسلة (آمن عند التشغيل المتكرر)\nUPDATE reminders SET sent_at = now()\nWHERE id IN (SELECT id FROM reminders WHERE sent_at IS NULL AND remind_at <= now() ORDER BY remind_at LIMIT 20 FOR UPDATE SKIP LOCKED)\nRETURNING id, message, recipient, to_char(remind_at, 'YYYY-MM-DD HH24:MI') AS at, appointment_id, task_id;",
+        "query": "-- يحجز الرسائل المستحقة ويعلّمها كمُرسلة في الخطوة نفسها (لا تُرسل مرتين)\nUPDATE reminders SET sent_at = now()\nWHERE id IN (SELECT id FROM reminders WHERE sent_at IS NULL AND remind_at <= now() ORDER BY remind_at LIMIT 30 FOR UPDATE SKIP LOCKED)\nRETURNING id, kind, subject, message, recipient, COALESCE(recipient_name, '') AS recipient_name,\n          to_char(remind_at, 'YYYY-MM-DD HH24:MI') AS at;",
         "options": {}
       },
-      "id": "7f96259a-918e-51c8-a0b5-f92724b6cf36",
-      "name": "جلب التذكيرات المستحقة",
+      "id": "8bd1141a-0d34-5aea-bcbd-91ac6e02a0c2",
+      "name": "جلب الرسائل المستحقة",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
@@ -54,7 +54,7 @@
           },
           "conditions": [
             {
-              "id": "7e00b519-f558-424b-9e18-982facfe53a3",
+              "id": "2d2063e8-72f1-460f-8b08-f6945d0e1f29",
               "leftValue": "={{ $json.id }}",
               "operator": {
                 "type": "string",
@@ -67,8 +67,8 @@
         },
         "options": {}
       },
-      "id": "0511cb92-9bb0-5b5f-97c1-c1efddc46de7",
-      "name": "يوجد تذكير مستحق؟",
+      "id": "32fa0627-f85f-5436-bcfe-af8b3853d00a",
+      "name": "توجد رسالة؟",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
       "position": [
@@ -78,17 +78,17 @@
     },
     {
       "parameters": {
-        "fromEmail": "السكرتيرة الذكية <assistant@clinic.local>",
+        "fromEmail": "السكرتيرة الافتراضية - مكتب رئيس الجامعة <office@uni.local>",
         "toEmail": "={{ $json.recipient }}",
-        "subject": "=🔔 تذكير: {{ $json.message }}",
+        "subject": "={{ $json.subject }}",
         "emailFormat": "html",
-        "html": "=<div dir=\"rtl\" style=\"font-family:Tahoma,Arial;font-size:15px\">\n<h2 style=\"color:#0f766e\">🔔 تذكير من السكرتيرة الذكية</h2>\n<p style=\"font-size:16px\"><b>{{ $json.message }}</b></p>\n<p style=\"color:#666\">الموعد المجدول للتذكير: {{ $json.at }}</p>\n<hr><p style=\"color:#999;font-size:12px\">عيادة الشفاء التخصصية · أُرسل تلقائياً عبر N8N</p></div>",
+        "html": "=<div dir=\"rtl\" style=\"font-family:Tahoma,Arial;font-size:15px\">\n<p style=\"color:#666\">إلى: {{ $json.recipient_name || $json.recipient }}</p>\n<h2 style=\"color:#1D5C8F\">{{ $json.kind === 'invitation' ? '📅' : $json.kind === 'cancellation' ? '🗑️' : $json.kind === 'update' ? '🔁' : '🔔' }} {{ $json.subject }}</h2>\n<p style=\"font-size:16px;line-height:1.8\">{{ $json.message }}</p>\n<hr><p style=\"color:#999;font-size:12px\">مكتب رئيس الجامعة · أُرسلت تلقائياً من السكرتيرة الافتراضية عبر N8N</p></div>",
         "options": {
           "appendAttribution": false
         }
       },
-      "id": "b7a41785-bb6c-595e-b39f-c9ed9741c61a",
-      "name": "إرسال التذكير بالبريد",
+      "id": "f57f5e8a-f2c0-5ec7-aa99-cacf1dae967e",
+      "name": "إرسال البريد",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
@@ -109,14 +109,14 @@
             {
               "field": "days",
               "daysInterval": 1,
-              "triggerAtHour": 8,
-              "triggerAtMinute": 0
+              "triggerAtHour": 7,
+              "triggerAtMinute": 30
             }
           ]
         }
       },
-      "id": "8e35d451-d9eb-5914-a263-92b5efc61664",
-      "name": "كل صباح 8:00",
+      "id": "c84af004-d928-5091-92b3-bef4832399b1",
+      "name": "كل صباح 7:30",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
@@ -126,17 +126,36 @@
     },
     {
       "parameters": {
+        "httpMethod": "GET",
+        "path": "briefing",
+        "responseMode": "lastNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "72184099-bd0d-50dc-b326-da9a9a6088f4",
+      "name": "إيجاز عند الطلب",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        760
+      ],
+      "webhookId": "ad222594-da9c-5c87-9721-93e2c0fa4f1d"
+    },
+    {
+      "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT d.name AS doctor, d.email,\n       json_agg(json_build_object('hm', to_char(a.starts_at, 'HH24:MI'), 'patient', p.full_name) ORDER BY a.starts_at) AS items\nFROM appointments a JOIN doctors d ON d.id = a.doctor_id JOIN patients p ON p.id = a.patient_id\nWHERE a.status = 'scheduled' AND a.starts_at::date = current_date\nGROUP BY d.name, d.email;",
+        "query": "-- الإيجاز الصباحي: اجتماعات اليوم + المهام المفتوحة + ما عالجته السكرتيرة وحدها منذ أمس\nSELECT c.email, c.name,\n  COALESCE((SELECT json_agg(json_build_object('hm', to_char(m.starts_at, 'HH24:MI'), 'end_hm', to_char(m.ends_at, 'HH24:MI'), 'title', m.title,\n          'people', (SELECT string_agg(x.name, '، ') FROM meeting_participants mp2 JOIN contacts x ON x.id = mp2.contact_id\n                     WHERE mp2.meeting_id = m.id AND NOT x.is_boss)) ORDER BY m.starts_at)\n     FROM meetings m JOIN meeting_participants mp ON mp.meeting_id = m.id\n    WHERE mp.contact_id = c.id AND mp.active AND m.status = 'scheduled' AND m.starts_at::date = current_date), '[]') AS meetings,\n  COALESCE((SELECT json_agg(t.title ORDER BY (t.priority = 'high') DESC, t.id) FROM tasks t WHERE t.status = 'open'), '[]') AS tasks,\n  COALESCE((SELECT json_agg(json_build_object('from', r.from_name, 'subject', r.subject, 'status', r.status))\n     FROM inbox_requests r WHERE r.created_at > now() - interval '24 hours'), '[]') AS inbox\nFROM contacts c WHERE c.is_boss;",
         "options": {}
       },
-      "id": "74cbfe63-2b09-523c-b9c7-c5a812b6beaa",
-      "name": "جدول اليوم لكل طبيب",
+      "id": "48c45b21-b286-5245-b95e-84ab8e900d04",
+      "name": "تجهيز إيجاز اليوم",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
         220,
-        560
+        640
       ],
       "credentials": {
         "postgres": {
@@ -147,55 +166,22 @@
     },
     {
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": true,
-            "leftValue": "",
-            "typeValidation": "loose",
-            "version": 2
-          },
-          "conditions": [
-            {
-              "id": "9a249315-b92e-4bb4-9020-9903984768a7",
-              "leftValue": "={{ $json.email }}",
-              "operator": {
-                "type": "string",
-                "operation": "exists",
-                "singleValue": true
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
-      },
-      "id": "6a0aa1fd-a2cb-5eb4-8d4f-9f0d0233fbae",
-      "name": "يوجد مواعيد اليوم؟",
-      "type": "n8n-nodes-base.filter",
-      "typeVersion": 2.2,
-      "position": [
-        440,
-        560
-      ]
-    },
-    {
-      "parameters": {
-        "fromEmail": "السكرتيرة الذكية <assistant@clinic.local>",
+        "fromEmail": "السكرتيرة الافتراضية - مكتب رئيس الجامعة <office@uni.local>",
         "toEmail": "={{ $json.email }}",
-        "subject": "=📅 جدول مواعيدك اليوم ({{ $json.items.length }})",
+        "subject": "=☀️ إيجاز اليوم: {{ $json.meetings.length }} اجتماعات و{{ $json.tasks.length }} مهام",
         "emailFormat": "html",
-        "html": "=<div dir=\"rtl\" style=\"font-family:Tahoma,Arial;font-size:15px\">\n<h2 style=\"color:#0f766e\">📅 جدول مواعيدك اليوم — {{ $json.doctor }}</h2>\n<table cellpadding=\"8\" style=\"border-collapse:collapse\">{{ $json.items.map(i => '<tr><td style=\"border-bottom:1px solid #eee\"><b>' + i.hm + '</b></td><td style=\"border-bottom:1px solid #eee\">' + i.patient + '</td></tr>').join('') }}</table>\n<p>عدد المواعيد: {{ $json.items.length }}</p>\n<hr><p style=\"color:#999;font-size:12px\">عيادة الشفاء التخصصية · أُرسل تلقائياً عبر N8N</p></div>",
+        "html": "=<div dir=\"rtl\" style=\"font-family:Tahoma,Arial;font-size:15px\">\n<h2 style=\"color:#1D5C8F\">☀️ صباح الخير — إيجاز اليوم</h2>\n<h3>📅 اجتماعات اليوم ({{ $json.meetings.length }})</h3>\n<table cellpadding=\"7\" style=\"border-collapse:collapse\">{{ $json.meetings.map(m => '<tr><td style=\"border-bottom:1px solid #eee\"><b>' + m.hm + '–' + m.end_hm + '</b></td><td style=\"border-bottom:1px solid #eee\">' + m.title + (m.people ? ' — ' + m.people : '') + '</td></tr>').join('') || '<tr><td>لا اجتماعات اليوم</td></tr>' }}</table>\n<h3>📋 مهام مفتوحة ({{ $json.tasks.length }})</h3>\n<ul>{{ $json.tasks.map(t => '<li>' + t + '</li>').join('') || '<li>لا مهام مفتوحة</li>' }}</ul>\n<h3>📨 طلبات وصلت بالبريد وعالجتها السكرتيرة ({{ $json.inbox.length }})</h3>\n<ul>{{ $json.inbox.map(r => '<li>' + r.from + ': ' + r.subject + (r.status === 'booked' ? ' ✅ حُدّد موعد' : '') + '</li>').join('') || '<li>لا طلبات جديدة</li>' }}</ul>\n<hr><p style=\"color:#999;font-size:12px\">مكتب رئيس الجامعة · أُرسلت تلقائياً من السكرتيرة الافتراضية عبر N8N</p></div>",
         "options": {
           "appendAttribution": false
         }
       },
-      "id": "442148dc-5b5c-5d60-958f-51d45036f182",
-      "name": "إرسال الجدول للطبيب",
+      "id": "6a38789c-f54f-5ea8-8c13-5104c5ee1408",
+      "name": "إرسال الإيجاز للرئيس",
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        660,
-        560
+        440,
+        640
       ],
       "credentials": {
         "smtp": {
@@ -206,9 +192,9 @@
     },
     {
       "parameters": {
-        "content": "## 🔔 التذكيرات\nيفحص قاعدة البيانات كل دقيقة ويرسل التذكيرات التي حان وقتها بالبريد، وكل صباح يرسل لكل طبيب جدول مواعيده.",
-        "width": 700,
-        "height": 180,
+        "content": "## 📨 البريد الصادر\nكل دقيقة يرسل ما حان وقته: **دعوات** الاجتماعات، و**التذكيرات**، وإشعارات **الإلغاء والتعديل**. وكل صباح يرسل لرئيس الجامعة **إيجاز اليوم**: الاجتماعات والمهام والطلبات التي عالجتها السكرتيرة وحدها.",
+        "width": 760,
+        "height": 200,
         "color": 6
       },
       "id": "4b7b3c13-b353-55e9-bad4-61ba94bc101f",
@@ -217,7 +203,7 @@
       "typeVersion": 1,
       "position": [
         -20,
-        60
+        40
       ]
     }
   ],
@@ -226,62 +212,62 @@
       "main": [
         [
           {
-            "node": "جلب التذكيرات المستحقة",
+            "node": "جلب الرسائل المستحقة",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "جلب التذكيرات المستحقة": {
+    "جلب الرسائل المستحقة": {
       "main": [
         [
           {
-            "node": "يوجد تذكير مستحق؟",
+            "node": "توجد رسالة؟",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "يوجد تذكير مستحق؟": {
+    "توجد رسالة؟": {
       "main": [
         [
           {
-            "node": "إرسال التذكير بالبريد",
+            "node": "إرسال البريد",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "كل صباح 8:00": {
+    "كل صباح 7:30": {
       "main": [
         [
           {
-            "node": "جدول اليوم لكل طبيب",
+            "node": "تجهيز إيجاز اليوم",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "جدول اليوم لكل طبيب": {
+    "إيجاز عند الطلب": {
       "main": [
         [
           {
-            "node": "يوجد مواعيد اليوم؟",
+            "node": "تجهيز إيجاز اليوم",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "يوجد مواعيد اليوم؟": {
+    "تجهيز إيجاز اليوم": {
       "main": [
         [
           {
-            "node": "إرسال الجدول للطبيب",
+            "node": "إرسال الإيجاز للرئيس",
             "type": "main",
             "index": 0
           }

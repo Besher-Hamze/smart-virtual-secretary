@@ -35,7 +35,7 @@
     {
       "parameters": {
         "method": "DELETE",
-        "url": "http://127.0.0.1:6333/collections/clinic_knowledge",
+        "url": "http://127.0.0.1:6333/collections/university_knowledge",
         "options": {}
       },
       "id": "a57530f3-bcae-5e21-97db-6eb4c46c5726",
@@ -52,11 +52,11 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT 'doctor' AS source,\n  'الطبيب ' || name || '، الاختصاص: ' || specialty || '. يعالج: ' || keywords || '. أيام الدوام: ' ||\n  (SELECT string_agg((ARRAY['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'])[d + 1], '، ' ORDER BY d) FROM unnest(work_days) d) ||\n  '. ساعات الدوام من ' || to_char(work_start, 'HH24:MI') || ' إلى ' || to_char(work_end, 'HH24:MI') ||\n  '. مدة الموعد ' || slot_minutes || ' دقيقة. البريد: ' || email AS text\nFROM doctors WHERE active\nUNION ALL\nSELECT 'department', 'قسم ' || name || ' (الرمز ' || code || ') يستقبل الأوراق التالية: ' || handles || '. البريد: ' || email FROM departments;",
+        "query": "SELECT 'contact' AS source,\n  name || ' — ' || role || '. يُشار إليه بـ: ' || keywords || '. البريد: ' || email || '. أيام الدوام: ' ||\n  (SELECT string_agg(ar_day(d), '، ' ORDER BY d) FROM unnest(work_days) d) ||\n  '، من ' || to_char(work_start, 'HH24:MI') || ' إلى ' || to_char(work_end, 'HH24:MI') || '.' AS text\nFROM contacts WHERE active AND internal\nUNION ALL\nSELECT 'department', 'قسم ' || name || ' (الرمز ' || code || ') يستقبل: ' || handles || '. البريد: ' || email FROM departments;",
         "options": {}
       },
-      "id": "c93bd5af-73a9-536d-b8ca-87bf7414b3cf",
-      "name": "معلومات الأطباء والأقسام",
+      "id": "1758cc81-9ee5-5caf-8aea-035eb72e3f55",
+      "name": "معلومات جهات الاتصال والأقسام",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
@@ -72,11 +72,11 @@
     },
     {
       "parameters": {
-        "fileSelector": "D:/n8n-project/knowledge/clinic_info.md",
+        "fileSelector": "D:/n8n-project/knowledge/university_info.md",
         "options": {}
       },
-      "id": "52608a87-d41d-522d-924e-eb2af4823ce9",
-      "name": "قراءة ملف معلومات العيادة",
+      "id": "68463044-ed24-5b93-a956-1892df24ccdc",
+      "name": "قراءة ملف معلومات الجامعة",
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1,
       "position": [
@@ -102,7 +102,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// تقسيم ملف المعرفة إلى مقاطع حسب العناوين\nconst out = [];\nfor (const item of $input.all()) {\n  const md = String(item.json.text || '');\n  for (const sec of md.split(/\\n(?=# )/)) {\n    const t = sec.trim(); if (t.length > 20) out.push({ json: { source: 'clinic_info.md', text: t.replace(/^# /, '') } });\n  }\n}\nreturn out;"
+        "jsCode": "// تقسيم ملف المعرفة إلى مقاطع حسب العناوين\nconst out = [];\nfor (const item of $input.all()) {\n  const md = String(item.json.text || '');\n  for (const sec of md.split(/\\n(?=# )/)) {\n    const t = sec.trim(); if (t.length > 20) out.push({ json: { source: 'university_info.md', text: t.replace(/^# /, '') } });\n  }\n}\nreturn out;"
       },
       "id": "45dd64a0-f486-5977-9141-34cf813e2d55",
       "name": "تقسيم إلى مقاطع",
@@ -129,7 +129,7 @@
         "mode": "insert",
         "qdrantCollection": {
           "__rl": true,
-          "value": "clinic_knowledge",
+          "value": "university_knowledge",
           "mode": "id"
         },
         "options": {}
@@ -222,7 +222,7 @@
     },
     {
       "parameters": {
-        "content": "## 📚 قاعدة المعرفة (RAG)\nتجمع معلومات الأطباء والأقسام من PostgreSQL ومعلومات العيادة من ملف نصي، وتحوّلها إلى متجهات عبر **bge-m3** وتخزنها في **Qdrant**. تُشغَّل عند تغيير المعلومات.",
+        "content": "## 📚 قاعدة المعرفة (RAG)\nتجمع معلومات جهات الاتصال والأقسام من PostgreSQL ومعلومات الجامعة من ملف نصي، وتحوّلها إلى متجهات عبر **bge-m3** وتخزنها في **Qdrant**. تُشغَّل عند تغيير المعلومات.",
         "width": 900,
         "height": 180,
         "color": 4
@@ -264,19 +264,19 @@
       "main": [
         [
           {
-            "node": "معلومات الأطباء والأقسام",
+            "node": "معلومات جهات الاتصال والأقسام",
             "type": "main",
             "index": 0
           },
           {
-            "node": "قراءة ملف معلومات العيادة",
+            "node": "قراءة ملف معلومات الجامعة",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "قراءة ملف معلومات العيادة": {
+    "قراءة ملف معلومات الجامعة": {
       "main": [
         [
           {
@@ -298,7 +298,7 @@
         ]
       ]
     },
-    "معلومات الأطباء والأقسام": {
+    "معلومات جهات الاتصال والأقسام": {
       "main": [
         [
           {

@@ -1,6 +1,6 @@
 {
   "id": "wfAssistant00001",
-  "name": "1. السكرتيرة الذكية - فهم الطلب وتنفيذه",
+  "name": "1. السكرتيرة - فهم أمر الرئيس وتنفيذه",
   "nodes": [
     {
       "parameters": {
@@ -17,25 +17,25 @@
       "typeVersion": 2,
       "position": [
         0,
-        600
+        700
       ],
       "webhookId": "fd97019e-af4c-5fe9-a0a1-35f2ef35cc21"
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT\n  (SELECT json_agg(json_build_object('id', id, 'name', name, 'specialty', specialty, 'keywords', keywords,\n          'work_days', work_days, 'ws', to_char(work_start, 'HH24:MI'), 'we', to_char(work_end, 'HH24:MI'), 'email', email) ORDER BY id)\n     FROM doctors WHERE active) AS doctors,\n  (SELECT row_to_json(c) FROM (\n      SELECT user_text, reply, intent, extracted FROM chat_log\n      WHERE session_id = $1 AND created_at > now() - interval '20 minutes'\n      ORDER BY id DESC LIMIT 1) c) AS last_turn;",
+        "query": "SELECT\n  (SELECT json_agg(json_build_object('id', id, 'name', name, 'role', role, 'keywords', keywords, 'groups', groups,\n          'boss', is_boss, 'email', email) ORDER BY id) FROM contacts WHERE active) AS contacts,\n  (SELECT json_agg(json_build_object('kind', kind, 'value', value, 'description', description) ORDER BY id DESC)\n     FROM preferences WHERE active) AS prefs,\n  (SELECT row_to_json(c) FROM (\n      SELECT user_text, reply, intent, extracted FROM chat_log\n      WHERE session_id = $1 AND created_at > now() - interval '30 minutes'\n      ORDER BY id DESC LIMIT 1) c) AS last_turn;",
         "options": {
           "queryReplacement": "={{ [ $json.body.session_id || 'default' ] }}"
         }
       },
-      "id": "1927f2fb-be61-51c2-a191-d555133de944",
-      "name": "جلب الأطباء وسياق المحادثة",
+      "id": "bff6cf8d-a100-5bce-9c84-dbde46e54e97",
+      "name": "جلب جهات الاتصال والتفضيلات والسياق",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
         220,
-        600
+        700
       ],
       "credentials": {
         "postgres": {
@@ -47,7 +47,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// يجهّز السياق للنموذج اللغوي: قائمة الأطباء + تقويم الأيام القادمة + آخر تبادل في المحادثة\nconst body = $('استقبال الطلب').first().json.body || {};\nconst text = String(body.text || '').trim();\nconst { doctors, last_turn } = $input.first().json;\nconst DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];\nconst now = DateTime.now().setZone('Asia/Damascus');\nconst cal = [];\nfor (let i = 0; i < 14; i++) {\n  const d = now.plus({ days: i });\n  const tag = i === 0 ? ' (اليوم)' : i === 1 ? ' (غداً / بكرا)' : i === 2 ? ' (بعد غد / بعد بكرا)' : i >= 7 ? ' (الأسبوع الذي بعده)' : '';\n  cal.push(`${DAYS[d.weekday % 7]} ${d.toISODate()}${tag}`);\n}\nconst docs = (doctors || []).map(d => `${d.id}: ${d.name} - ${d.specialty} (${d.keywords})`).join('\\n');\nlet history = '';\nif (last_turn) history = `آخر تبادل في المحادثة:\\nالمستخدم: ${last_turn.user_text}\\nالسكرتيرة: ${String(last_turn.reply || '').slice(0, 300)}\\n\\n`;\nconst prompt = `الأطباء:\\n${docs}\\n\\nالتقويم:\\n${cal.join('\\n')}\\nالساعة الآن: ${now.toFormat('HH:mm')}\\n\\n${history}رسالة المستخدم: ${text}`;\nreturn [{ json: { text, session_id: body.session_id || 'default', channel: body.channel || 'text',\n  started: Date.now(), today: now.toISODate(), now_iso: now.toISO(), doctors, last_turn, prompt } }];"
+        "jsCode": "// يجهّز السياق للنموذج اللغوي: جهات الاتصال + تقويم الأيام القادمة + آخر تبادل في المحادثة\nconst body = $('استقبال الطلب').first().json.body || {};\nconst text = String(body.text || '').trim();\nconst { contacts, prefs, last_turn } = $input.first().json;\nconst DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];\nconst now = DateTime.now().setZone('Asia/Damascus');\nconst cal = [];\nfor (let i = 0; i < 14; i++) {\n  const d = now.plus({ days: i });\n  const tag = i === 0 ? ' (اليوم)' : i === 1 ? ' (غداً / بكرا)' : i === 2 ? ' (بعد غد / بعد بكرا)' : i >= 7 ? ' (الأسبوع الذي بعده)' : '';\n  const off = (d.weekday === 5 || d.weekday === 6) ? ' عطلة' : '';\n  cal.push(`${DAYS[d.weekday % 7]} ${d.toISODate()}${tag}${off}`);\n}\nconst people = (contacts || []).filter(c => !c.boss)\n  .map(c => `${c.id}: ${c.name} - ${c.role} (${c.keywords})${c.groups ? ' [' + c.groups + ']' : ''}`).join('\\n');\nlet history = '';\nif (last_turn) history = `آخر تبادل في المحادثة:\\nالرئيس: ${last_turn.user_text}\\nالسكرتيرة: ${String(last_turn.reply || '').slice(0, 300)}\\n\\n`;\nconst prompt = `جهات الاتصال:\\n${people}\\n\\nالتقويم:\\n${cal.join('\\n')}\\nالساعة الآن: ${now.toFormat('HH:mm')}\\n\\n${history}رسالة رئيس الجامعة: ${text}`;\nreturn [{ json: { text, session_id: body.session_id || 'default', channel: body.channel || 'text', started: Date.now(),\n  today: now.toISODate(), now_iso: now.toISO(), contacts: contacts || [], prefs: prefs || [], last_turn, prompt } }];"
       },
       "id": "cd45d6b8-1295-53f2-8357-bb559ebee8b2",
       "name": "تجهيز السياق والتقويم",
@@ -55,7 +55,7 @@
       "typeVersion": 2,
       "position": [
         440,
-        600
+        700
       ]
     },
     {
@@ -66,7 +66,7 @@
           "messageValues": [
             {
               "type": "SystemMessagePromptTemplate",
-              "message": "أنت وحدة فهم اللغة الطبيعية في نظام سكرتيرة آلية لعيادة. حلّل رسالة المستخدم (فصحى أو عامية) وأرجع كائن JSON واحداً فقط بدون أي شرح.\n\nالمفاتيح المطلوبة دائماً:\nintent, patient_name, doctor_id, date, time, new_date, new_time, task_title, priority, reminder_text, in_minutes, reply\n\nقيم intent المسموحة:\n- book_appointment: حجز موعد جديد لمريض عند طبيب.\n- cancel_appointment: إلغاء موعد مريض.\n- reschedule_appointment: تأجيل أو تغيير موعد موجود. date و time للموعد القديم إن ذُكرا، و new_date و new_time للموعد الجديد.\n- list_appointments: السؤال عن المواعيد أو الجدول في يوم ما، أو مواعيد مريض أو طبيب معين.\n- check_availability: السؤال عن الأوقات المتاحة أو الفاضية للحجز عند طبيب في يوم ما. أما السؤال عن مَن يعالج حالة ما أو عن أيام وساعات دوام الطبيب فهو question.\n- add_task: تسجيل مهمة أو عمل مطلوب. task_title نص المهمة، و priority إحدى القيم high أو normal أو low.\n- list_tasks: عرض المهام.\n- complete_task: إنهاء مهمة أو تعليمها كمنجزة. task_title نص المهمة.\n- set_reminder: طلب تذكير. reminder_text نص التذكير، و in_minutes للمدة النسبية (بعد ربع ساعة تعني 15، بعد ساعتين تعني 120)، أو date و time لوقت محدد.\n- list_reminders: عرض التذكيرات.\n- question: سؤال عن العيادة أو الأطباء أو الخدمات أو الأسعار أو التأمين أو الدوام أو السياسات أو العنوان.\n- smalltalk: تحية أو شكر أو كلام عام، وضع في reply رداً قصيراً لطيفاً بالعربية.\n\nقواعد الاستخراج:\n- date و new_date بصيغة YYYY-MM-DD وتؤخذ من التقويم المرفق فقط (اليوم، بكرا، بعد بكرا، أسماء أيام الأسبوع).\n- time و new_time بصيغة HH:MM بنظام 24 ساعة. كلمات المساء والعصر وبعد الظهر تعني إضافة 12 ساعة.\n- doctor_id هو رقم الطبيب من قائمة الأطباء حسب اسمه أو اختصاصه أو الكلمات الدالة عليه.\n- patient_name هو اسم المريض فقط بدون كلمة المريض.\n- إذا كانت الرسالة تكملة لطلب سابق فاستخدم آخر تبادل في المحادثة لإكمال الحقول.\n- أي معلومة غير مذكورة قيمتها null. لا تخترع أسماء أو أوقات."
+              "message": "أنت وحدة فهم اللغة الطبيعية لسكرتيرة افتراضية تعمل وحدها في مكتب رئيس الجامعة. المتكلم هو رئيس الجامعة نفسه ويعطي أوامره بالفصحى أو العامية. حلّل الرسالة وأرجع كائن JSON واحداً فقط بدون أي شرح.\n\nالمفاتيح المطلوبة دائماً:\nintent, people, title, date, time, date_from, date_to, duration_min, location, new_date, new_time, option, pref_kind, pref_value, task_title, priority, reminder_text, in_minutes, reply\n\nقيم intent المسموحة:\n- schedule_meeting: تنظيم أو حجز اجتماع أو لقاء مع شخص أو أكثر. title موضوع الاجتماع، people أرقام المشاركين.\n- cancel_meeting: إلغاء اجتماع موجود.\n- reschedule_meeting: تأجيل أو نقل اجتماع موجود. title أو people لتحديده، و new_date و new_time للموعد الجديد.\n- list_schedule: السؤال عن الجدول أو الاجتماعات في يوم أو فترة.\n- find_free_time: السؤال متى يكون الرئيس أو شخص ما متفرغاً، دون طلب حجز.\n- set_preference: تفضيل دائم في المواعيد. pref_kind إحدى القيم: no_before (لا اجتماعات قبل ساعة pref_value)، no_after (لا اجتماعات بعد ساعة pref_value)، free_day (يوم بلا اجتماعات، pref_value رقم اليوم: 0 الأحد، 1 الاثنين، 2 الثلاثاء، 3 الأربعاء، 4 الخميس)، default_duration (مدة الاجتماع الافتراضية بالدقائق)، buffer (دقائق فاصلة بين الاجتماعات)، prefer_morning، prefer_afternoon، note (أي تفضيل آخر).\n- list_preferences: عرض التفضيلات المحفوظة.\n- remove_preference: إلغاء تفضيل محفوظ، و pref_kind نوعه.\n- choose_option: اختيار أحد الأوقات المقترحة سابقاً، و option رقم الخيار.\n- add_task: تسجيل مهمة. task_title نصها، و priority إحدى القيم high أو normal أو low.\n- list_tasks: عرض المهام.\n- complete_task: إنهاء مهمة، و task_title نصها.\n- set_reminder: طلب تذكير. reminder_text نصه، و in_minutes للمدة النسبية (بعد ربع ساعة تعني 15، بعد ساعتين تعني 120)، أو date و time لوقت محدد.\n- list_reminders: عرض التذكيرات.\n- question: سؤال عن الجامعة أو المكتب أو الإجراءات أو الكليات أو المجالس.\n- smalltalk: تحية أو شكر، وضع في reply رداً قصيراً لطيفاً بالعربية.\n\nقواعد الاستخراج:\n- people مصفوفة أرقام من قائمة جهات الاتصال حسب الاسم أو المنصب أو الكلمات الدالة.\n- date و new_date و date_from و date_to بصيغة YYYY-MM-DD وتؤخذ من التقويم المرفق فقط. للفترات مثل «الأسبوع القادم» استخدم date_from و date_to.\n- time و new_time بصيغة HH:MM بنظام 24 ساعة. كلمات العصر والمساء وبعد الظهر تعني إضافة 12 ساعة.\n- duration_min بالدقائق: ساعة تعني 60، ساعتان 120، نصف ساعة 30، ربع ساعة 15.\n- إذا كانت الرسالة تكملة لطلب سابق فاستخدم آخر تبادل في المحادثة لإكمال الحقول.\n- أي معلومة غير مذكورة قيمتها null. لا تخترع أسماء أو أوقات."
             }
           ]
         }
@@ -77,8 +77,11 @@
       "typeVersion": 1.5,
       "position": [
         660,
-        600
-      ]
+        700
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -96,7 +99,7 @@
       "typeVersion": 1,
       "position": [
         660,
-        820
+        920
       ],
       "credentials": {
         "ollamaApi": {
@@ -107,7 +110,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// يتحقق من مخرجات النموذج ويطبّعها: النية، الطبيب، التاريخ والوقت، والحقول الناقصة\nconst ctx = $('تجهيز السياق والتقويم').first().json;\nconst inp = $input.first().json;\nconst raw = typeof inp.text === 'string' ? inp.text : JSON.stringify(inp.text ?? inp);\nlet x = inp.intent ? inp : (typeof inp.text === 'object' && inp.text ? inp.text : {});\nif (!x.intent) try { x = JSON.parse(raw); } catch (e) {\n  const m = raw.match(/\\{[\\s\\S]*\\}/); try { x = m ? JSON.parse(m[0]) : {}; } catch (e2) { x = {}; }\n}\nconst text = ctx.text;\nconst now = DateTime.fromISO(ctx.now_iso, { zone: 'Asia/Damascus' });\nconst AR = '٠١٢٣٤٥٦٧٨٩';\nconst deAr = s => String(s).replace(/[٠-٩]/g, d => AR.indexOf(d));\nconst clean = v => {\n  if (v === undefined || v === null) return null;\n  if (typeof v === 'string') { const t = deAr(v).trim(); return (t === '' || /^(null|none|undefined)$/i.test(t)) ? null : t; }\n  return v;\n};\nconst KEYS = ['intent','patient_name','doctor_id','date','time','new_date','new_time','task_title','priority','reminder_text','in_minutes','reply'];\nlet f = {}; for (const k of KEYS) f[k] = clean(x[k]);\n\nconst INTENTS = ['book_appointment','cancel_appointment','reschedule_appointment','list_appointments','check_availability',\n  'add_task','list_tasks','complete_task','set_reminder','list_reminders','question','smalltalk'];\nif (!INTENTS.includes(f.intent)) f.intent = 'unknown';\n\n// تفسير التعابير الزمنية الشائعة بشكل حتمي (لا نعتمد على النموذج في حساب التاريخ)\nconst DAYN = [['الأحد','الاحد'], ['الاثنين','الإثنين','الاتنين','التنين'], ['الثلاثاء','الثلاثا','التلاتا','التلاتاء'],\n  ['الأربعاء','الاربعاء','الأربعا','الاربعا'], ['الخميس'], ['الجمعة','الجمعه'], ['السبت']];\nconst dateFromText = t => {\n  const found = [];\n  if (/بعد\\s*(بكرا|بكرة|بكره|غد|غداً|غدا)/.test(t)) found.push(now.plus({ days: 2 }));\n  else if (/(بكرا|بكرة|بكره|غداً|غدا|الغد)/.test(t)) found.push(now.plus({ days: 1 }));\n  if (/اليوم/.test(t)) found.push(now);\n  const nextWeek = /(الأسبوع|الاسبوع|الجمعة|الجمعه)\\s*(الجاي|القادم|المقبل|الجاية|اللي بعدو)|بعد أسبوع|بعد اسبوع/.test(t);\n  DAYN.forEach((names, dow) => {\n    if (names.some(n => t.includes(n))) {\n      let diff = (dow - (now.weekday % 7) + 7) % 7; if (diff === 0) diff = 7; if (nextWeek && diff < 7) diff += 7;\n      found.push(now.plus({ days: diff }));\n    }\n  });\n  return found.length === 1 ? found[0].toISODate() : null;\n};\nconst textDate = dateFromText(text);\n// حماية من الهلوسة: لا نقبل تاريخاً أو وقتاً لم يُذكر في النص\nconst hasDate = textDate !== null || /\\d{1,2}\\s*[\\/\\-.]\\s*\\d{1,2}|\\d{4}-\\d{2}-\\d{2}|تاريخ/.test(text);\nconst hasTime = /\\d|[٠-٩]|ساع|الظهر|العصر|المسا|الصبح|صباح|مساء|ونص|وربع|واحدة|ثنتين|تنتين|ثلاث|تلات|أربع|اربع|خمس|ست|سبع|ثمان|تمان|تسع|عشر/.test(text);\nif (!hasDate) { f.date = null; f.new_date = null; }\nif (!hasTime) { f.time = null; f.new_time = null; }\n\n// دمج طلب سابق ناقص (عندما سألت السكرتيرة عن معلومة ناقصة)\nconst last = ctx.last_turn;\nconst pending = last && last.intent === 'clarify' && last.extracted && last.extracted.pending_intent ? last.extracted : null;\nif (pending && (f.intent === pending.pending_intent || ['unknown', 'smalltalk'].includes(f.intent))) {\n  const merged = { ...(pending.fields || {}) };\n  for (const k of KEYS) if (f[k] !== null && k !== 'intent') merged[k] = f[k];\n  f = { ...merged, intent: pending.pending_intent };\n}\n\nconst isDate = d => typeof d === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(d);\nconst normTime = t => {\n  if (t === null || t === undefined) return null;\n  const m = String(t).match(/(\\d{1,2})(?:[:.](\\d{1,2}))?/); if (!m) return null;\n  let h = +m[1], mi = +(m[2] || 0);\n  const am = /(صباح|الصبح|صبح|فجر|\\bam\\b)/i.test(text);\n  if (h >= 1 && h <= 7 && !am) h += 12;               // في العيادة: الساعة 4 تعني 4 عصراً\n  if (h > 23 || mi > 59) return null;\n  return String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');\n};\nfor (const k of ['date', 'new_date']) if (!isDate(f[k])) f[k] = null;\n\n\nif (textDate && f.intent !== 'reschedule_appointment') f.date = textDate;\nf.time = normTime(f.time); f.new_time = normTime(f.new_time);\nif (f.in_minutes !== null) { f.in_minutes = parseInt(f.in_minutes, 10); if (!(f.in_minutes > 0)) f.in_minutes = null; }\nif (f.patient_name) f.patient_name = String(f.patient_name).replace(/^(المريض|المريضة|للمريض|للمريضة|السيد|السيدة)\\s+/, '').trim();\nif (!['high', 'normal', 'low'].includes(f.priority)) f.priority = /(عاجل|ضروري|مهم جدا|مهمة جدا|أولوية عالية|اولوية عالية)/.test(text) ? 'high' : 'normal';\n\n// تحديد الطبيب: من رقم النموذج، وإلا من الكلمات الدالة في النص\nconst docs = ctx.doctors || [];\nlet doctor = f.doctor_id !== null ? docs.find(d => d.id === Number(f.doctor_id)) || null : null;\nif (!doctor && ['book_appointment', 'check_availability', 'list_appointments'].includes(f.intent)) {\n  doctor = docs.find(d => text.includes(d.name.replace('د. ', ''))) ||\n           docs.find(d => d.keywords.split('،').map(s => s.trim()).filter(Boolean).some(k => text.includes(k))) || null;\n}\nf.doctor_id = doctor ? doctor.id : null;\n\nconst iso = (d, t) => `${d}T${t}:00+03:00`;\nconst out = { intent: f.intent, f, doctor, missing: [], reply: f.reply || null };\nconst need = (cond, label) => { if (cond) out.missing.push(label); };\nconst today = ctx.today;\n\nswitch (f.intent) {\n  case 'book_appointment':\n    need(!f.patient_name, 'اسم المريض'); need(!doctor, 'الطبيب أو الاختصاص'); need(!f.date, 'اليوم'); need(!f.time, 'الساعة');\n    if (f.date && f.time) out.starts_at = iso(f.date, f.time);\n    break;\n  case 'cancel_appointment':\n    need(!f.patient_name, 'اسم المريض'); break;\n  case 'reschedule_appointment':\n    // إذا وضع النموذج الوقت الجديد في date/time فهو الموعد الجديد\n    if (!f.new_date && !f.new_time) { f.new_date = f.date; f.new_time = f.time; f.date = null; f.time = null; }\n    need(!f.patient_name, 'اسم المريض'); need(!f.new_time && !f.new_date, 'الموعد الجديد');\n    break;\n  case 'list_appointments':\n    if (!f.date && !f.patient_name) f.date = today;\n    break;\n  case 'check_availability':\n    need(!doctor, 'الطبيب أو الاختصاص'); if (!f.date) f.date = today; break;\n  case 'add_task':\n    need(!f.task_title, 'نص المهمة');\n    if (f.date) out.due_at = iso(f.date, f.time || '09:00');\n    break;\n  case 'complete_task':\n    need(!f.task_title, 'اسم المهمة'); break;\n  case 'set_reminder': {\n    if (!f.reminder_text) f.reminder_text = text.replace(/^(ذكري?ني|ذكّريني|ذكرني|فكريني)\\s*/, '');\n    if (f.in_minutes) { out.remind_at = now.plus({ minutes: f.in_minutes }).toISO(); f.date = null; f.time = null; }\n    else if (f.time) {\n      let dt = DateTime.fromISO(iso(f.date || today, f.time)).setZone('Asia/Damascus');\n      if (!f.date && dt < now) dt = dt.plus({ days: 1 });\n      out.remind_at = dt.toISO();\n    }\n    need(!out.remind_at, 'وقت التذكير');\n    break;\n  }\n}\n\nif (out.missing.length) {\n  const what = { book_appointment: 'حجز الموعد', cancel_appointment: 'إلغاء الموعد', reschedule_appointment: 'تعديل الموعد',\n    check_availability: 'معرفة الأوقات المتاحة', add_task: 'تسجيل المهمة', complete_task: 'إنهاء المهمة', set_reminder: 'ضبط التذكير' }[f.intent];\n  out.reply = `حتى أكمل ${what} أحتاج إلى معرفة: ${out.missing.join('، ')}.`;\n  out.pending_intent = f.intent;\n  out.intent = 'clarify';\n}\nif (out.intent === 'unknown')\n  out.reply = 'لم أفهم الطلب تماماً. أستطيع حجز المواعيد وإلغاءها وتعديلها، وعرض الجدول والأوقات المتاحة، وتسجيل المهام، وضبط التذكيرات، والإجابة عن أسئلة العيادة.';\nif (out.intent === 'smalltalk' && !out.reply) out.reply = 'أهلاً بك! كيف أستطيع المساعدة؟';\n\n// ما يُعرض في الواجهة تحت \"ما فهمته السكرتيرة\"\nout.extracted = { intent: f.intent, patient_name: f.patient_name, doctor: doctor ? `${doctor.name} (${doctor.specialty})` : null,\n  date: f.date, time: f.time, new_date: f.new_date, new_time: f.new_time, task_title: f.task_title,\n  priority: f.intent === 'add_task' ? f.priority : null, reminder_text: f.intent === 'set_reminder' ? f.reminder_text : null,\n  in_minutes: f.in_minutes, remind_at: out.remind_at ? DateTime.fromISO(out.remind_at).setZone('Asia/Damascus').toFormat('yyyy-MM-dd HH:mm') : null };\nif (out.intent === 'clarify') { out.extracted.pending_intent = out.pending_intent; out.extracted.fields = f; }\nout.focus_date = f.new_date || f.date || null;\nreturn [{ json: out }];"
+        "jsCode": "// يتحقق من مخرجات النموذج ويطبّعها: النية، المشاركون، التواريخ والأوقات والمدة، التفضيلات، والحقول الناقصة\nconst ctx = $('تجهيز السياق والتقويم').first().json;\nconst inp = $input.first().json;\nconst raw = typeof inp.text === 'string' ? inp.text : JSON.stringify(inp.text ?? inp);\nlet x = inp.intent ? inp : (typeof inp.text === 'object' && inp.text ? inp.text : {});\nif (!x.intent) { try { x = JSON.parse(raw); } catch (e) { const m = raw.match(/\\{[\\s\\S]*\\}/); try { x = m ? JSON.parse(m[0]) : {}; } catch (e2) { x = {}; } } }\n\nconst AR = '٠١٢٣٤٥٦٧٨٩';\nconst deAr = s => String(s).replace(/[٠-٩]/g, d => AR.indexOf(d));\nconst T = deAr(ctx.text);\nconst now = DateTime.fromISO(ctx.now_iso, { zone: 'Asia/Damascus' });\nconst today = ctx.today;\nconst clean = v => {\n  if (v === undefined || v === null) return null;\n  if (typeof v === 'string') { const t = deAr(v).trim(); return (t === '' || /^(null|none|undefined)$/i.test(t)) ? null : t; }\n  return v;\n};\nconst KEYS = ['intent','people','title','date','time','date_from','date_to','duration_min','location','new_date','new_time','option',\n  'pref_kind','pref_value','task_title','priority','reminder_text','in_minutes','reply'];\nlet f = {}; for (const k of KEYS) f[k] = clean(x[k]);\nconst INTENTS = ['schedule_meeting','cancel_meeting','reschedule_meeting','list_schedule','find_free_time','set_preference','list_preferences',\n  'remove_preference','choose_option','add_task','list_tasks','complete_task','set_reminder','list_reminders','question','smalltalk'];\nif (!INTENTS.includes(f.intent)) f.intent = 'unknown';\n\n// ---------- اختيار أحد الخيارات المقترحة سابقاً («الخيار الثاني»)\nconst last = ctx.last_turn;\nconst proposal = last && last.extracted && last.extracted.pending ? last.extracted.pending : null;\nif (proposal && (proposal.options || []).length && T.length <= 40) {\n  for (const [re, n] of [[/(الأول|الاول|^\\s*1\\s*$|رقم 1|الخيار 1)/, 1], [/(الثاني|التاني|^\\s*2\\s*$|رقم 2|الخيار 2)/, 2], [/(الثالث|التالت|^\\s*3\\s*$|رقم 3|الخيار 3)/, 3]])\n    if (re.test(T)) { f.intent = 'choose_option'; f.option = n; break; }\n}\n\n// ---------- عبارات المجاملة القصيرة ليست أوامر\nif (T.length <= 30 && f.intent !== 'choose_option'\n    && /^\\s*(شكرا|شكراً|مشكورة|مشكور|يعطيك العافية|تسلمي|تسلم|الله يعطيك|مرحبا|مرحباً|أهلا|أهلاً|اهلا|صباح الخير|مساء الخير|السلام عليكم|تمام|ممتاز|أحسنت|رائع|ok|okay)\\s*[!.،؟]*\\s*\\S{0,12}\\s*$/i.test(T)) f.intent = 'smalltalk';\n\n// ---------- تصحيح النية في الحالات الملتبسة: السؤال ليس أمراً بالحجز\nconst IMPERATIVE = /(نظّمي|نظمي|احجزي|احجز|رتّبي|رتبي|اجمعي|حدّدي|حددي|اعملي|ضعي|خلّي|خلي)/;\nconst ASK_WHEN = /^\\s*(متى|إيمتى|ايمتى|امتى|إمتى|شو الأوقات|ما الأوقات|ما هي الأوقات|وين في وقت|هل في وقت|هل يوجد وقت|في وقت)/;\nif (f.intent === 'schedule_meeting' && !IMPERATIVE.test(T) && (ASK_WHEN.test(T) || /(فاضي|فاضية|متفرغ|متفرغين|فراغ)/.test(T))) f.intent = 'find_free_time';\nconst ASK_INFO = /^\\s*(كيف|كيفية|ما هي|ما هو|ماهي|ماهو|شو هي|شو هو|ما طريقة|ما الإجراءات|ما إجراءات|أين|وين|من هو|من هي|مين|لمن|إلى من|الى من)/;\nconst ASK_EVENT = /^\\s*(متى|إيمتى|ايمتى|امتى|إمتى)\\s+(يعقد|يُعقد|ينعقد|تعقد|تُعقد|يجتمع|تجتمع|يبدأ|تبدأ|ينتهي|تنتهي|موعد|بداية|نهاية)/;\nif (['schedule_meeting', 'find_free_time', 'set_preference', 'list_schedule', 'unknown', 'smalltalk'].includes(f.intent) && !IMPERATIVE.test(T)\n    && !/(جدولي|جدول اليوم|جدول بكرا|اجتماعاتي|مواعيدي|مهامي|تفضيلاتي|تذكيراتي|عندي|لدي|لديّ)/.test(T)\n    && ((ASK_INFO.test(T) && !ASK_WHEN.test(T)) || ASK_EVENT.test(T))) f.intent = 'question';\n\n// ---------- التواريخ: تفسير حتمي للتعابير الشائعة\nconst DAYN = [['الأحد','الاحد'], ['الاثنين','الإثنين','الاتنين','التنين'], ['الثلاثاء','الثلاثا','التلاتا','التلاتاء'],\n  ['الأربعاء','الاربعاء','الأربعا','الاربعا'], ['الخميس'], ['الجمعة','الجمعه'], ['السبت']];\nconst sundayOf = d => d.minus({ days: d.weekday % 7 });\nconst nextWeek = /(الأسبوع|الاسبوع)\\s*(الجاي|القادم|المقبل|اللي بعدو)|بعد أسبوع|بعد اسبوع/.test(T);\nconst dateFromText = t => {\n  const found = [];\n  if (/بعد\\s*(بكرا|بكرة|بكره|غد|غداً|غدا)/.test(t)) found.push(now.plus({ days: 2 }));\n  else if (/(بكرا|بكرة|بكره|غداً|غدا|الغد)/.test(t)) found.push(now.plus({ days: 1 }));\n  if (/اليوم/.test(t) && !/نفس\\s*(ال)?يوم|ذات\\s*(ال)?يوم/.test(t)) found.push(now);   // «لنفس اليوم» تعني يوم الاجتماع نفسه\n  DAYN.forEach((names, dow) => {\n    if (names.some(n => t.includes(n))) {\n      let diff = (dow - (now.weekday % 7) + 7) % 7; if (diff === 0) diff = 7; if (nextWeek && diff < 7) diff += 7;\n      found.push(now.plus({ days: diff }));\n    }\n  });\n  return found.length === 1 ? found[0].toISODate() : null;\n};\nconst rangeFromText = t => {\n  if (nextWeek) { const s = sundayOf(now).plus({ days: 7 }); return [s.toISODate(), s.plus({ days: 4 }).toISODate()]; }\n  if (/(هذا الأسبوع|هذا الاسبوع|هالأسبوع|هالاسبوع|خلال الأسبوع)/.test(t)) {\n    const e = sundayOf(now).plus({ days: 4 });\n    return e.toISODate() >= today ? [today, e.toISODate()] : [today, sundayOf(now).plus({ days: 11 }).toISODate()];\n  }\n  return null;\n};\nconst textDate = dateFromText(T);\nconst textRange = rangeFromText(T);\n// لا نقبل تاريخاً أو وقتاً لم يُذكر في الكلام (حماية من هلوسة النموذج)\nconst hasDate = textDate !== null || textRange !== null || /\\d{1,2}\\s*[\\/\\-.]\\s*\\d{1,2}|\\d{4}-\\d{2}-\\d{2}|تاريخ/.test(T);\nconst hasTime = /\\d{1,2}(?!\\s*(دقيقة|دقائق|ساعة|ساعات|د\\b))|الظهر|العصر|المسا|الصبح|صباح|مساء|ونص|وربع|الساعة\\s+(واحدة|ثنتين|تنتين|ثلاث|تلات|أربع|اربع|خمس|ست|سبع|ثمان|تمان|تسع|عشر|حدعش|طنعش)/.test(T);\nconst isDate = d => typeof d === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(d);\nfor (const k of ['date', 'new_date', 'date_from', 'date_to']) if (!isDate(f[k]) || !hasDate) f[k] = null;\nconst normTime = t => {\n  if (t === null || t === undefined) return null;\n  const m = String(t).match(/(\\d{1,2})(?:[:.](\\d{1,2}))?/); if (!m) return null;\n  let h = +m[1], mi = +(m[2] || 0);\n  if (h >= 1 && h <= 7 && !/(صباح|الصبح|صبح|فجر)/.test(T)) h += 12;      // في الدوام: «الساعة 2» تعني 2 ظهراً\n  if (h > 23 || mi > 59) return null;\n  return String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0');\n};\nf.time = hasTime ? normTime(f.time) : null;\nf.new_time = hasTime ? normTime(f.new_time) : null;\nif (textDate && !['reschedule_meeting'].includes(f.intent)) f.date = textDate;\n\n// ---------- المدة\nconst durFromText = t => {\n  if (/ساعتين|ساعتان/.test(t)) return 120;\n  if (/ساعة\\s*و\\s*(نص|نصف)/.test(t)) return 90;\n  if (/(نص|نصف)\\s*ساعة/.test(t)) return 30;\n  if (/ربع\\s*ساعة/.test(t)) return 15;\n  const m = t.match(/(\\d+)\\s*(دقيقة|دقائق|د\\b)/); if (m) return +m[1];\n  if (/(لمدة|مدته|مدتها|مدة)\\s*ساعة/.test(t)) return 60;\n  return null;\n};\nconst prefVal = k => { const p = (ctx.prefs || []).find(p => p.kind === k); return p ? p.value : null; };\nlet minutes = parseInt(f.duration_min, 10);\nif (!(minutes >= 10 && minutes <= 480)) minutes = durFromText(T) || parseInt(prefVal('default_duration'), 10) || 60;\n\n// ---------- المشاركون: من أرقام النموذج + الكلمات الدالة + المجموعات (العمداء، مجلس الجامعة)\nconst contacts = ctx.contacts || [];\nconst norm = s => String(s || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');\nconst NT = norm(T);\nlet ids = (Array.isArray(f.people) ? f.people : []).map(Number).filter(n => contacts.some(c => c.id === n && !c.boss));\nconst PEOPLE_INTENTS = ['schedule_meeting', 'find_free_time', 'cancel_meeting', 'reschedule_meeting', 'list_schedule'];\nif (PEOPLE_INTENTS.includes(f.intent)) {\n  for (const c of contacts) {\n    if (c.boss) continue;\n    const keys = String(c.keywords || '').split('،').map(s => norm(s.trim())).filter(s => s.length > 2);\n    const nm = norm(c.name.replace(/^(د\\.|أ\\.)\\s*/, ''));\n    if (keys.some(k => NT.includes(k)) || NT.includes(nm)) ids.push(c.id);\n  }\n  if (/(العمداء|عمداء)/.test(T)) contacts.filter(c => String(c.groups).includes('العمداء')).forEach(c => ids.push(c.id));\n  if (/مجلس الجامعة/.test(T)) contacts.filter(c => String(c.groups).includes('مجلس الجامعة')).forEach(c => ids.push(c.id));\n}\nids = [...new Set(ids)];\nlet names = ids.map(i => (contacts.find(c => c.id === i) || {}).name).filter(Boolean);\n\nconst iso = (d, t) => `${d}T${t}:00+03:00`;\nconst plusDays = n => now.plus({ days: n }).toISODate();\nconst out = { intent: f.intent, f, people: ids, names, minutes, missing: [], reply: f.reply || null };\nconst need = (c, label) => { if (c) out.missing.push(label); };\n\n// ---------- دمج طلب سابق ناقص\nconst pend = last && last.intent === 'clarify' && last.extracted && last.extracted.pending_intent ? last.extracted : null;\nif (pend && (f.intent === pend.pending_intent || ['unknown', 'smalltalk'].includes(f.intent))) {\n  const p = pend.fields || {};\n  for (const k of KEYS) if ((f[k] === null || f[k] === undefined) && p[k] !== undefined) f[k] = p[k];\n  f.intent = out.intent = pend.pending_intent;\n  if (!ids.length && Array.isArray(pend.people_ids)) { ids = pend.people_ids; out.people = ids;\n    names = out.names = ids.map(i => (contacts.find(c => c.id === i) || {}).name).filter(Boolean); }\n  if (pend.minutes && !durFromText(T)) out.minutes = minutes = pend.minutes;\n}\n\n// ---------- التفضيلات\nconst PREF_KINDS = ['no_before', 'no_after', 'free_day', 'default_duration', 'buffer', 'prefer_morning', 'prefer_afternoon', 'note'];\nconst detectPref = t => {\n  if (/(بين الاجتماعات|فاصل|استراحة بين)/.test(t)) return 'buffer';\n  if (/(مدة|مدته|مدتها).*(افتراضي|عادةً|دائماً|دايماً)|(الاجتماعات|اجتماعاتي).*(تكون|لمدة)/.test(t)) return 'default_duration';\n  if (/(بلا|بدون|بدي|خالي|فاضي).*(اجتماع).*(يوم)|(يوم).*(بلا|بدون).*(اجتماع)/.test(t) || (DAYN.some(n => n.some(d => t.includes(d))) && /(بلا|بدون|ما بدي|لا أريد|لا اريد)/.test(t))) return 'free_day';\n  if (/قبل/.test(t) && /\\d|الساعة/.test(t)) return 'no_before';\n  if (/بعد/.test(t) && /\\d|الساعة/.test(t)) return 'no_after';\n  if (/(الصبح|صباحاً|صباحا|الصباحية)/.test(t)) return 'prefer_morning';\n  if (/(بعد الظهر|العصر|المسائية)/.test(t)) return 'prefer_afternoon';\n  return null;\n};\nconst DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];\nconst prefDesc = (k, v) => ({\n  no_before: `لا اجتماعات قبل الساعة ${v}`, no_after: `لا اجتماعات بعد الساعة ${v}`, free_day: `يوم ${DAYS[+v]} بلا اجتماعات`,\n  default_duration: `مدة الاجتماع الافتراضية ${v} دقيقة`, buffer: `ترك ${v} دقيقة على الأقل بين الاجتماعات`,\n  prefer_morning: 'تفضيل الاجتماعات الصباحية', prefer_afternoon: 'تفضيل الاجتماعات بعد الظهر', note: ctx.text })[k];\n\nswitch (f.intent) {\n  case 'schedule_meeting': {\n    need(!ids.length && !f.title, 'مع من الاجتماع أو موضوعه');\n    out.title = f.title || (names.length ? 'اجتماع مع ' + names.join(' و') : 'اجتماع');\n    out.location = f.location || null;\n    out.auto = !/(اقترح|اقترحي|خيارات|شو الأوقات|ما الأوقات|متى يمكن|متى ممكن)/.test(T);\n    let d = f.date;\n    if (!d && f.time) d = (iso(today, f.time) > now.toISO()) ? today : plusDays(1);\n    if (d && f.time) out.start = iso(d, f.time);\n    const r = d ? [d, d] : (textRange || (isDate(f.date_from) ? [f.date_from, f.date_to || f.date_from] : [today, plusDays(7)]));\n    out.from = r[0]; out.to = r[1];\n    break;\n  }\n  case 'find_free_time': {\n    const r = f.date ? [f.date, f.date] : (textRange || (isDate(f.date_from) ? [f.date_from, f.date_to || f.date_from] : [today, plusDays(7)]));\n    out.from = r[0]; out.to = r[1];\n    break;\n  }\n  case 'cancel_meeting':\n    out.find = { query: f.title, date: f.date, people: ids };\n    need(!f.title && !ids.length && !f.date, 'أي اجتماع تقصد');\n    break;\n  case 'reschedule_meeting': {\n    if (!f.new_date && !f.new_time) { f.new_date = f.date; f.new_time = f.time; f.date = null; f.time = null; }\n    if (!f.new_date && textDate) f.new_date = textDate;\n    out.find = { query: f.title, date: f.date, people: ids };\n    need(!f.title && !ids.length && !f.date, 'أي اجتماع تقصد');\n    need(!f.new_date && !f.new_time, 'الموعد الجديد');\n    break;\n  }\n  case 'list_schedule': {\n    const r = f.date ? [f.date, f.date] : (textRange || (isDate(f.date_from) ? [f.date_from, f.date_to || f.date_from] : [today, today]));\n    out.from = r[0]; out.to = r[1]; out.who = ids.length === 1 ? ids[0] : null;\n    break;\n  }\n  case 'choose_option': {\n    const n = parseInt(f.option, 10);\n    const opt = proposal && proposal.options ? proposal.options[n - 1] : null;\n    if (!opt) { out.intent = 'unknown'; out.reply = 'لا توجد خيارات مقترحة حالياً لأختار منها. اطلب تنظيم اجتماع وسأقترح عليك الأوقات.'; break; }\n    out.choice = { meeting_id: proposal.meeting_id || null, title: proposal.title, people: proposal.people || [], minutes: proposal.minutes,\n                   location: proposal.location || null, start: opt.start, rank: n };\n    break;\n  }\n  case 'set_preference': {\n    let k = PREF_KINDS.includes(f.pref_kind) ? f.pref_kind : null;\n    const det = detectPref(T);\n    if (!k || (det && det !== k && ['no_before', 'no_after', 'free_day', 'buffer', 'default_duration'].includes(det))) k = det || k || 'note';\n    let v = null;\n    if (k === 'no_before' || k === 'no_after') v = normTime(f.pref_value || f.time || (T.match(/\\d{1,2}(:\\d{2})?/) || [null])[0]);\n    if (k === 'free_day') { const i = DAYN.findIndex(n => n.some(d => T.includes(d))); v = i >= 0 ? i : (/^\\d$/.test(String(f.pref_value)) ? +f.pref_value : null); }\n    if (k === 'default_duration' || k === 'buffer') v = durFromText(T) || parseInt(f.pref_value, 10) || null;\n    if (['no_before', 'no_after', 'free_day', 'default_duration', 'buffer'].includes(k) && (v === null || Number.isNaN(v))) { k = 'note'; v = null; }\n    out.pref = { kind: k, value: v === null ? null : String(v), description: prefDesc(k, v) };\n    break;\n  }\n  case 'remove_preference': {\n    const k = PREF_KINDS.includes(f.pref_kind) ? f.pref_kind : detectPref(T);\n    out.pref = { kind: k || '', query: ctx.text };\n    break;\n  }\n  case 'add_task':\n    need(!f.task_title, 'نص المهمة');\n    if (!['high', 'normal', 'low'].includes(f.priority)) f.priority = /(عاجل|ضروري|مهم جدا|أولوية عالية|اولوية عالية)/.test(T) ? 'high' : 'normal';\n    if (f.date) out.due_at = iso(f.date, f.time || '09:00');\n    break;\n  case 'complete_task':\n    need(!f.task_title, 'اسم المهمة'); break;\n  case 'set_reminder': {\n    if (!f.reminder_text) f.reminder_text = ctx.text.replace(/^(ذكري?ني|ذكّريني|ذكرني|فكريني)\\s*/, '');\n    const n = parseInt(f.in_minutes, 10);\n    if (n > 0) out.remind_at = now.plus({ minutes: n }).toISO();\n    else if (f.time) {\n      let dt = DateTime.fromISO(iso(f.date || today, f.time)).setZone('Asia/Damascus');\n      if (!f.date && dt < now) dt = dt.plus({ days: 1 });\n      out.remind_at = dt.toISO();\n    }\n    need(!out.remind_at, 'وقت التذكير');\n    break;\n  }\n}\n\nif (out.missing.length) {\n  const what = { schedule_meeting: 'تنظيم الاجتماع', cancel_meeting: 'إلغاء الاجتماع', reschedule_meeting: 'نقل الاجتماع',\n    add_task: 'تسجيل المهمة', complete_task: 'إنهاء المهمة', set_reminder: 'ضبط التذكير' }[f.intent];\n  out.reply = `حتى أكمل ${what} أحتاج إلى معرفة: ${out.missing.join('، ')}.`;\n  out.pending_intent = f.intent; out.intent = 'clarify';\n}\nif (out.intent === 'unknown' && !out.reply)\n  out.reply = 'لم أفهم الطلب تماماً. أستطيع تنظيم الاجتماعات ونقلها وإلغاءها، وعرض جدولك وأوقات فراغك، وحفظ تفضيلاتك، وتسجيل المهام والتذكيرات، والإجابة عن أسئلة الجامعة.';\nif (out.intent === 'smalltalk' && !out.reply) out.reply = 'أهلاً بك! كيف أستطيع المساعدة؟';\n\nout.extracted = { intent: f.intent, people: names.length ? names.join('، ') : null, title: out.title || f.title || null,\n  date: f.date, time: f.time, range: out.from && out.from !== out.to ? `${out.from} → ${out.to}` : null,\n  minutes: ['schedule_meeting', 'find_free_time'].includes(f.intent) ? minutes : null,\n  new_date: f.new_date, new_time: f.new_time, option: out.choice ? out.choice.rank : null,\n  preference: out.pref && out.pref.description ? out.pref.description : null,\n  task_title: f.task_title, reminder_text: f.intent === 'set_reminder' ? f.reminder_text : null,\n  remind_at: out.remind_at ? DateTime.fromISO(out.remind_at).setZone('Asia/Damascus').toFormat('yyyy-MM-dd HH:mm') : null };\nif (out.intent === 'clarify') Object.assign(out.extracted, { pending_intent: out.pending_intent, fields: f, people_ids: ids, minutes });\nout.extracted.people_list = ids;\nout.focus_date = f.new_date || f.date || out.from || null;\nreturn [{ json: out }];"
       },
       "id": "42049a42-1991-51c3-b389-aad3a2613e52",
       "name": "التحقق وتطبيع البيانات",
@@ -115,7 +118,7 @@
       "typeVersion": 2,
       "position": [
         1000,
-        600
+        700
       ]
     },
     {
@@ -132,19 +135,19 @@
                 },
                 "conditions": [
                   {
-                    "id": "2e2191e9-ba35-443d-967e-c5bbf556d3dd",
+                    "id": "ef34601f-be59-4eb0-863b-5b90d5846979",
                     "leftValue": "={{ $json.intent }}",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
                     },
-                    "rightValue": "book_appointment"
+                    "rightValue": "schedule_meeting"
                   }
                 ],
                 "combinator": "and"
               },
               "renameOutput": true,
-              "outputKey": "حجز موعد"
+              "outputKey": "تنظيم اجتماع"
             },
             {
               "conditions": {
@@ -156,19 +159,19 @@
                 },
                 "conditions": [
                   {
-                    "id": "ee6348b1-4bee-4b90-a13f-c7073b81c399",
+                    "id": "f26c430e-2631-4982-8136-a3672349cdcb",
                     "leftValue": "={{ $json.intent }}",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
                     },
-                    "rightValue": "cancel_appointment"
+                    "rightValue": "cancel_meeting"
                   }
                 ],
                 "combinator": "and"
               },
               "renameOutput": true,
-              "outputKey": "إلغاء موعد"
+              "outputKey": "إلغاء اجتماع"
             },
             {
               "conditions": {
@@ -180,19 +183,19 @@
                 },
                 "conditions": [
                   {
-                    "id": "974953a9-337f-42cc-b3db-bde75a0c4fbf",
+                    "id": "ba8e70f7-09f5-4d83-b323-6d1961f02c9c",
                     "leftValue": "={{ $json.intent }}",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
                     },
-                    "rightValue": "reschedule_appointment"
+                    "rightValue": "reschedule_meeting"
                   }
                 ],
                 "combinator": "and"
               },
               "renameOutput": true,
-              "outputKey": "تعديل موعد"
+              "outputKey": "نقل اجتماع"
             },
             {
               "conditions": {
@@ -204,13 +207,13 @@
                 },
                 "conditions": [
                   {
-                    "id": "4f9f134d-adbd-4495-8b37-f5ea8ea7959b",
+                    "id": "6da1d05a-207d-4c79-9b85-6e75e574d65d",
                     "leftValue": "={{ $json.intent }}",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
                     },
-                    "rightValue": "list_appointments"
+                    "rightValue": "list_schedule"
                   }
                 ],
                 "combinator": "and"
@@ -228,19 +231,19 @@
                 },
                 "conditions": [
                   {
-                    "id": "076c9f78-4701-413f-bf0e-9108ef123d3c",
+                    "id": "581282ee-4f18-4fb3-bfa5-243343742a4e",
                     "leftValue": "={{ $json.intent }}",
                     "operator": {
                       "type": "string",
                       "operation": "equals"
                     },
-                    "rightValue": "check_availability"
+                    "rightValue": "find_free_time"
                   }
                 ],
                 "combinator": "and"
               },
               "renameOutput": true,
-              "outputKey": "الأوقات المتاحة"
+              "outputKey": "أوقات الفراغ"
             },
             {
               "conditions": {
@@ -252,7 +255,103 @@
                 },
                 "conditions": [
                   {
-                    "id": "169c0227-1627-474b-afef-94e2458d64bf",
+                    "id": "f3bab41b-2db2-499d-a614-631e441b7ecf",
+                    "leftValue": "={{ $json.intent }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "choose_option"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "اعتماد خيار"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d854abc8-ea11-4678-923d-cc3aa4cb08da",
+                    "leftValue": "={{ $json.intent }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "set_preference"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "حفظ تفضيل"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "cbb73141-f6b0-470e-8cac-9f2379576ba4",
+                    "leftValue": "={{ $json.intent }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "list_preferences"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "عرض التفضيلات"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b2fc5309-69ea-4e9c-af6e-a8dd73ce532c",
+                    "leftValue": "={{ $json.intent }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "remove_preference"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "إلغاء تفضيل"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "e7dbac6d-b0d0-42db-affc-27873c2bdf85",
                     "leftValue": "={{ $json.intent }}",
                     "operator": {
                       "type": "string",
@@ -276,7 +375,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "e9f67e92-43ec-4b1c-b25f-0f2b82b961dd",
+                    "id": "a769c2de-1107-454c-b8bb-b55640060f12",
                     "leftValue": "={{ $json.intent }}",
                     "operator": {
                       "type": "string",
@@ -300,7 +399,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "7c31cae8-afa0-4244-b2f4-639a84543ef2",
+                    "id": "5c96de01-378e-41d8-bed4-2f8e19e07bb1",
                     "leftValue": "={{ $json.intent }}",
                     "operator": {
                       "type": "string",
@@ -324,7 +423,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "46cad8cd-e605-49eb-b011-e1dabad61acc",
+                    "id": "e0638f04-732c-4b76-8d06-c8196517cd5e",
                     "leftValue": "={{ $json.intent }}",
                     "operator": {
                       "type": "string",
@@ -348,7 +447,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "56882fdb-1f99-4017-85d6-5ec0e879c97a",
+                    "id": "a9438406-9816-43c7-98a3-3ed75bf9aa23",
                     "leftValue": "={{ $json.intent }}",
                     "operator": {
                       "type": "string",
@@ -372,7 +471,7 @@
                 },
                 "conditions": [
                   {
-                    "id": "e4865de8-3380-4d50-ae1d-c0bda2dc033b",
+                    "id": "bcaebe15-ff56-41c2-bce9-56ef4edab2dd",
                     "leftValue": "={{ $json.intent }}",
                     "operator": {
                       "type": "string",
@@ -399,24 +498,24 @@
       "typeVersion": 3.2,
       "position": [
         1220,
-        600
+        700
       ]
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT check_slot($1::int, $2::timestamptz) AS slot;",
+        "query": "-- فحص الوقت المطلوب (إن وُجد) واقتراح أفضل ثلاثة أوقات يتفرغ فيها الجميع حسب تفضيلات الرئيس\nSELECT CASE WHEN $3::timestamptz IS NOT NULL THEN check_meeting($1::int[], $3::timestamptz, $2::int) END AS chk,\n       suggest_slots($1::int[], $2::int, $4::date, $5::date, 3) AS options;",
         "options": {
-          "queryReplacement": "={{ [ $json.f.doctor_id, $json.starts_at ] }}"
+          "queryReplacement": "={{ [ $json.people, $json.minutes, $json.start || null, $json.from, $json.to ] }}"
         }
       },
-      "id": "62903d9f-c9a9-5e81-8560-f0abff609e89",
-      "name": "التحقق من توفر الموعد",
+      "id": "37b63f1a-ac64-5fa0-bd4f-135a14c869ac",
+      "name": "فحص التوفر واقتراح الأوقات",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
         1520,
-        -100
+        -300
       ],
       "credentials": {
         "postgres": {
@@ -425,6 +524,19 @@
         }
       },
       "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// يقرر: الوقت المطلوب متاح ← نحجزه | لم يُحدَّد وقت ← نحجز الأنسب تلقائياً | غير ذلك ← نقترح البدائل\nconst n = $('التحقق وتطبيع البيانات').first().json;\nconst r = $input.first().json;\nconst options = r.options || [];\nlet d = { book: false, start: null, mode: options.length ? 'propose' : 'none' };\nif (n.start) d = (r.chk && r.chk.ok) ? { book: true, start: n.start, mode: 'exact' } : { book: false, start: null, mode: 'exact_conflict' };\nelse if (options.length && n.auto) d = { book: true, start: options[0].start, mode: 'auto' };\nreturn [{ json: { ...d, chk: r.chk || null, options, title: n.title, people: n.people, names: n.names, minutes: n.minutes, location: n.location || null } }];"
+      },
+      "id": "4bc03dcd-4f06-528e-8f9b-bc53215b4ba4",
+      "name": "اختيار الوقت الأنسب",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1740,
+        -300
+      ]
     },
     {
       "parameters": {
@@ -437,8 +549,8 @@
           },
           "conditions": [
             {
-              "id": "753b3ce2-7d12-45cd-8d4e-b199e8f1ddb1",
-              "leftValue": "={{ $json.slot.ok }}",
+              "id": "9133a875-5d6b-405b-bce4-90587148fe58",
+              "leftValue": "={{ $json.book }}",
               "operator": {
                 "type": "boolean",
                 "operation": "true",
@@ -452,30 +564,30 @@
           "looseTypeValidation": true
         }
       },
-      "id": "adf19c83-f248-51ab-ad95-f283d972833c",
-      "name": "هل الموعد متاح؟",
+      "id": "f976c7f8-4509-5017-aaa2-d3dcda6648b2",
+      "name": "هل نحجز؟",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1740,
-        -100
+        1960,
+        -300
       ]
     },
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "-- حفظ الموعد: إيجاد المريض أو فتح ملف جديد، ثم الموعد، ثم تذكير للطبيب قبل الموعد بساعة\n-- المطابقة: الاسم نفسه، أو بداية اسم مريض واحد فقط (مثل \"سارة\" -> \"سارة علي\")\nWITH existing AS (\n  SELECT id, full_name FROM (\n    SELECT id, full_name, 1 AS rank FROM patients WHERE arnorm(full_name) = arnorm($1)\n    UNION ALL\n    SELECT id, full_name, 2 FROM patients\n    WHERE arnorm(full_name) LIKE arnorm($1) || ' %'\n      AND (SELECT count(*) FROM patients WHERE arnorm(full_name) LIKE arnorm($1) || ' %') = 1\n  ) m ORDER BY rank LIMIT 1\n), created AS (\n  INSERT INTO patients (full_name) SELECT $1 WHERE NOT EXISTS (SELECT 1 FROM existing) RETURNING id, full_name\n), p AS (\n  SELECT id, full_name, false AS is_new FROM existing UNION ALL SELECT id, full_name, true FROM created\n), a AS (\n  INSERT INTO appointments (patient_id, doctor_id, starts_at, ends_at, source_text)\n  SELECT p.id, $2::int, $3::timestamptz, $4::timestamptz, $5 FROM p RETURNING *\n), r AS (\n  INSERT INTO reminders (message, remind_at, recipient, appointment_id)\n  SELECT 'تذكير: لديك موعد مع المريض ' || p.full_name || ' الساعة ' || to_char(a.starts_at, 'HH24:MI'),\n         GREATEST(a.starts_at - interval '1 hour', now() + interval '1 minute'), $6, a.id\n  FROM a, p RETURNING id, remind_at\n)\nSELECT a.id AS appointment_id, p.is_new, p.full_name AS patient, to_char(a.starts_at, 'YYYY-MM-DD') AS day, to_char(a.starts_at, 'HH24:MI') AS hm,\n       to_char(r.remind_at, 'HH24:MI') AS remind_hm\nFROM a, p, r;",
+        "query": "-- الحجز: الاجتماع + المشاركون (القيد يمنع التداخل) + دعوات بالبريد + تذكيرات\nSELECT book_meeting($1, $2::int[], $3::timestamptz, $4::int, $5, 'chat', $6) AS r;",
         "options": {
-          "queryReplacement": "={{ [ $('التحقق وتطبيع البيانات').item.json.f.patient_name, $('التحقق وتطبيع البيانات').item.json.f.doctor_id, $json.slot.starts_at, $json.slot.ends_at, $('تجهيز السياق والتقويم').item.json.text, $json.slot.doctor_email ] }}"
+          "queryReplacement": "={{ [ $json.title, $json.people, $json.start, $json.minutes, $json.location, $('تجهيز السياق والتقويم').item.json.text ] }}"
         }
       },
-      "id": "3e15fef5-a138-534e-a4a4-67a304a7dbd1",
-      "name": "حفظ الموعد والتذكير",
+      "id": "53f8f393-a64e-5f68-a5eb-d6881d0f3351",
+      "name": "حجز الاجتماع وإرسال الدعوات",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        1960,
-        -180
+        2180,
+        -360
       ],
       "credentials": {
         "postgres": {
@@ -487,18 +599,18 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "-- إلغاء أقرب موعد قادم للمريض (مع مطابقة مرنة للاسم العربي) وحذف تذكيره\nWITH target AS (\n  SELECT a.id FROM appointments a JOIN patients p ON p.id = a.patient_id\n  WHERE a.status = 'scheduled' AND a.starts_at > now()\n    AND (arnorm(p.full_name) LIKE '%' || arnorm($1) || '%' OR word_score(p.full_name, $1) >= 0.5)\n    AND ($2::date IS NULL OR a.starts_at::date = $2::date)\n    AND ($3::int IS NULL OR a.doctor_id = $3::int)\n  ORDER BY word_score(p.full_name, $1) DESC, a.starts_at LIMIT 1\n), upd AS (\n  UPDATE appointments a SET status = 'cancelled' FROM target WHERE a.id = target.id RETURNING a.*\n), del AS (\n  DELETE FROM reminders r USING upd WHERE r.appointment_id = upd.id AND r.sent_at IS NULL\n)\nSELECT upd.id, p.full_name AS patient, d.name AS doctor, to_char(upd.starts_at, 'YYYY-MM-DD') AS day, to_char(upd.starts_at, 'HH24:MI') AS hm\nFROM upd JOIN patients p ON p.id = upd.patient_id JOIN doctors d ON d.id = upd.doctor_id;",
+        "query": "SELECT cancel_meeting(find_meeting($1, $2::date, $3::int[])) AS r;",
         "options": {
-          "queryReplacement": "={{ [ $json.f.patient_name, $json.f.date, $json.f.doctor_id ] }}"
+          "queryReplacement": "={{ [ $json.find.query, $json.find.date, $json.find.people ] }}"
         }
       },
-      "id": "23d1b198-00f9-5115-a731-9add73d58d84",
-      "name": "إلغاء الموعد",
+      "id": "8ac64422-c14f-5adb-b947-b09875438943",
+      "name": "إلغاء الاجتماع وإشعار المشاركين",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
         1520,
-        25
+        -175
       ],
       "credentials": {
         "postgres": {
@@ -511,18 +623,18 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT reschedule_appointment($1, $2::date, $3::date, $4::time) AS r;",
+        "query": "SELECT reschedule_meeting(find_meeting($1, $2::date, $3::int[]), $4::date, $5::time) AS r;",
         "options": {
-          "queryReplacement": "={{ [ $json.f.patient_name, $json.f.date, $json.f.new_date, $json.f.new_time ] }}"
+          "queryReplacement": "={{ [ $json.find.query, $json.find.date, $json.find.people, $json.f.new_date, $json.f.new_time ] }}"
         }
       },
-      "id": "f39b9a4b-ffa2-5175-9d0c-c42be1f10ae9",
-      "name": "تعديل الموعد",
+      "id": "56dfeca7-15ae-5334-8911-e4fbe46fc79a",
+      "name": "نقل الاجتماع وإشعار المشاركين",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
         1520,
-        150
+        -50
       ],
       "credentials": {
         "postgres": {
@@ -535,18 +647,18 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT a.id, to_char(a.starts_at, 'YYYY-MM-DD') AS day, to_char(a.starts_at, 'HH24:MI') AS hm,\n       p.full_name AS patient, d.name AS doctor, d.specialty\nFROM appointments a JOIN patients p ON p.id = a.patient_id JOIN doctors d ON d.id = a.doctor_id\nWHERE a.status = 'scheduled'\n  AND (CASE WHEN $1::date IS NULL THEN a.starts_at >= now() ELSE a.starts_at::date = $1::date END)\n  AND ($2::int IS NULL OR a.doctor_id = $2::int)\n  AND ($3::text IS NULL OR arnorm(p.full_name) LIKE '%' || arnorm($3) || '%' OR word_score(p.full_name, $3) >= 0.5)\nORDER BY a.starts_at LIMIT 30;",
+        "query": "SELECT m.id, to_char(m.starts_at, 'YYYY-MM-DD') AS day, to_char(m.starts_at, 'HH24:MI') AS hm, to_char(m.ends_at, 'HH24:MI') AS end_hm,\n       m.title, m.location, m.source,\n       (SELECT string_agg(c.name, '، ' ORDER BY c.id) FROM meeting_participants mp JOIN contacts c ON c.id = mp.contact_id\n         WHERE mp.meeting_id = m.id AND NOT c.is_boss) AS people\nFROM meetings m\nWHERE m.status = 'scheduled' AND m.starts_at::date BETWEEN $1::date AND $2::date\n  AND EXISTS (SELECT 1 FROM meeting_participants mp WHERE mp.meeting_id = m.id AND mp.active AND mp.contact_id = COALESCE($3::int, boss_id()))\nORDER BY m.starts_at LIMIT 40;",
         "options": {
-          "queryReplacement": "={{ [ $json.f.date, $json.f.doctor_id, $json.f.patient_name ] }}"
+          "queryReplacement": "={{ [ $json.from, $json.to, $json.who ] }}"
         }
       },
-      "id": "6a23ef00-18ef-5d2e-a6be-e71d6a26fa86",
-      "name": "جلب المواعيد",
+      "id": "687e4d0b-251d-58fb-858b-f6f6af50f283",
+      "name": "جلب الجدول",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
         1520,
-        275
+        75
       ],
       "credentials": {
         "postgres": {
@@ -559,18 +671,18 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT to_char(slot, 'HH24:MI') AS hm FROM free_slots($1::int, $2::date);",
+        "query": "SELECT suggest_slots($1::int[], $2::int, $3::date, $4::date, 5) AS options;",
         "options": {
-          "queryReplacement": "={{ [ $json.f.doctor_id, $json.f.date ] }}"
+          "queryReplacement": "={{ [ $json.people, $json.minutes, $json.from, $json.to ] }}"
         }
       },
-      "id": "ab29c3a3-2622-51e7-9a29-531e60b3fd08",
-      "name": "حساب الأوقات المتاحة",
+      "id": "71b975e2-4655-5731-baf1-6c2c697059e4",
+      "name": "البحث عن أوقات الفراغ",
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
         1520,
-        400
+        200
       ],
       "credentials": {
         "postgres": {
@@ -583,9 +695,103 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "WITH t AS (\n  INSERT INTO tasks (title, priority, due_at, source_text) VALUES ($1, $2, $3::timestamptz, $4) RETURNING *\n), r AS (\n  INSERT INTO reminders (message, remind_at, recipient, task_id)\n  SELECT 'تذكير بمهمة: ' || t.title, t.due_at, $5, t.id FROM t WHERE t.due_at IS NOT NULL AND t.due_at > now()\n  RETURNING id\n)\nSELECT t.id, t.title, t.priority, to_char(t.due_at, 'YYYY-MM-DD HH24:MI') AS due, (SELECT count(*) FROM r) AS reminders\nFROM t;",
+        "query": "-- اعتماد الخيار: نقل الاجتماع المحجوز إليه أو حجزه، وتسجيل الاختيار ليتعلم النظام أوقات الرئيس المفضلة\nSELECT apply_choice($1::int, $2, $3::int[], $4::timestamptz, $5::int, $6, $7::int, $8) AS r;",
         "options": {
-          "queryReplacement": "={{ [ $json.f.task_title, $json.f.priority, $json.due_at || null, $('تجهيز السياق والتقويم').item.json.text, 'secretary@clinic.local' ] }}"
+          "queryReplacement": "={{ [ $json.choice.meeting_id, $json.choice.title, $json.choice.people, $json.choice.start, $json.choice.minutes || 60, $json.choice.location, $json.choice.rank, $('تجهيز السياق والتقويم').item.json.text ] }}"
+        }
+      },
+      "id": "fc72b696-8ea8-5b26-a646-653e5c6d1d22",
+      "name": "اعتماد الخيار المختار",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1520,
+        325
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- حفظ تفضيل جديد (يحل محل التفضيل القديم من النوع نفسه)\nWITH off AS (\n  UPDATE preferences SET active = false\n  WHERE active AND ((kind = $1 AND $1 NOT IN ('free_day', 'note'))\n                 OR ($1 = 'prefer_morning' AND kind = 'prefer_afternoon') OR ($1 = 'prefer_afternoon' AND kind = 'prefer_morning'))\n  RETURNING id)\nINSERT INTO preferences (kind, value, description, source_text) VALUES ($1, $2, $3, $4)\nRETURNING id, kind, value, description, (SELECT count(*) FROM off) AS replaced;",
+        "options": {
+          "queryReplacement": "={{ [ $json.pref.kind, $json.pref.value, $json.pref.description, $('تجهيز السياق والتقويم').item.json.text ] }}"
+        }
+      },
+      "id": "fa1afc2a-1957-536b-ba10-f2274dd09807",
+      "name": "حفظ التفضيل",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1520,
+        450
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id, kind, value, description, to_char(created_at, 'YYYY-MM-DD') AS since FROM preferences WHERE active ORDER BY id;",
+        "options": {}
+      },
+      "id": "9398f2c5-4f21-5292-8716-e0d34385211c",
+      "name": "جلب التفضيلات",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1520,
+        575
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE preferences SET active = false\nWHERE active AND ((NULLIF($1, '') IS NOT NULL AND kind = $1) OR (NULLIF($1, '') IS NULL AND word_score(description, $2) >= 0.5))\nRETURNING id, description;",
+        "options": {
+          "queryReplacement": "={{ [ $json.pref.kind, $json.pref.query ] }}"
+        }
+      },
+      "id": "35f81169-b755-54f8-919a-8ebca9588b53",
+      "name": "إلغاء التفضيل",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1520,
+        700
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH t AS (\n  INSERT INTO tasks (title, priority, due_at, source_text) VALUES ($1, $2, $3::timestamptz, $4) RETURNING *\n), r AS (\n  INSERT INTO reminders (kind, subject, message, remind_at, recipient, recipient_name, task_id)\n  SELECT 'reminder', 'تذكير بمهمة: ' || t.title, 'حان موعد المهمة: ' || t.title, t.due_at, $5, 'رئيس الجامعة', t.id\n  FROM t WHERE t.due_at IS NOT NULL AND t.due_at > now() RETURNING id\n)\nSELECT t.id, t.title, t.priority, to_char(t.due_at, 'YYYY-MM-DD HH24:MI') AS due, (SELECT count(*) FROM r) AS reminders FROM t;",
+        "options": {
+          "queryReplacement": "={{ [ $json.f.task_title, $json.f.priority, $json.due_at || null, $('تجهيز السياق والتقويم').item.json.text, 'president@uni.local' ] }}"
         }
       },
       "id": "0641d629-4b04-5911-a0dd-8a9bf48fa1b1",
@@ -594,7 +800,7 @@
       "typeVersion": 2.6,
       "position": [
         1520,
-        525
+        825
       ],
       "credentials": {
         "postgres": {
@@ -607,7 +813,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id, title, priority, to_char(due_at, 'YYYY-MM-DD HH24:MI') AS due\nFROM tasks WHERE status = 'open'\nORDER BY (priority = 'high') DESC, due_at NULLS LAST, id LIMIT 30;",
+        "query": "SELECT id, title, priority, to_char(due_at, 'YYYY-MM-DD HH24:MI') AS due\nFROM tasks WHERE status = 'open' ORDER BY (priority = 'high') DESC, due_at NULLS LAST, id LIMIT 30;",
         "options": {}
       },
       "id": "2313c70d-0b78-5ed5-aeb9-3e43d8ff520f",
@@ -616,7 +822,7 @@
       "typeVersion": 2.6,
       "position": [
         1520,
-        650
+        950
       ],
       "credentials": {
         "postgres": {
@@ -640,7 +846,7 @@
       "typeVersion": 2.6,
       "position": [
         1520,
-        775
+        1075
       ],
       "credentials": {
         "postgres": {
@@ -653,9 +859,9 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "INSERT INTO reminders (message, remind_at, recipient) VALUES ($1, $2::timestamptz, $3)\nRETURNING id, to_char(remind_at, 'YYYY-MM-DD') AS day, to_char(remind_at, 'HH24:MI') AS hm;",
+        "query": "INSERT INTO reminders (kind, subject, message, remind_at, recipient, recipient_name)\nVALUES ('reminder', 'تذكير: ' || $1, $1, $2::timestamptz, $3, 'رئيس الجامعة')\nRETURNING id, to_char(remind_at, 'YYYY-MM-DD') AS day, to_char(remind_at, 'HH24:MI') AS hm;",
         "options": {
-          "queryReplacement": "={{ [ $json.f.reminder_text, $json.remind_at, 'secretary@clinic.local' ] }}"
+          "queryReplacement": "={{ [ $json.f.reminder_text, $json.remind_at, 'president@uni.local' ] }}"
         }
       },
       "id": "180a32dc-7bcf-50eb-9617-d587c1bf375f",
@@ -664,7 +870,7 @@
       "typeVersion": 2.6,
       "position": [
         1520,
-        900
+        1200
       ],
       "credentials": {
         "postgres": {
@@ -677,8 +883,10 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT id, message, to_char(remind_at, 'YYYY-MM-DD') AS day, to_char(remind_at, 'HH24:MI') AS hm\nFROM reminders WHERE sent_at IS NULL ORDER BY remind_at LIMIT 20;",
-        "options": {}
+        "query": "SELECT id, message, to_char(remind_at, 'YYYY-MM-DD') AS day, to_char(remind_at, 'HH24:MI') AS hm\nFROM reminders WHERE sent_at IS NULL AND kind = 'reminder' AND recipient = $1 ORDER BY remind_at LIMIT 20;",
+        "options": {
+          "queryReplacement": "={{ [ 'president@uni.local' ] }}"
+        }
       },
       "id": "09e4f20a-6de8-5861-8423-8c33300ac08c",
       "name": "جلب التذكيرات",
@@ -686,7 +894,7 @@
       "typeVersion": 2.6,
       "position": [
         1520,
-        1025
+        1325
       ],
       "credentials": {
         "postgres": {
@@ -701,7 +909,7 @@
         "mode": "load",
         "qdrantCollection": {
           "__rl": true,
-          "value": "clinic_knowledge",
+          "value": "university_knowledge",
           "mode": "id"
         },
         "prompt": "={{ $('تجهيز السياق والتقويم').item.json.text }}",
@@ -714,7 +922,7 @@
       "typeVersion": 1.1,
       "position": [
         1520,
-        1150
+        1450
       ],
       "credentials": {
         "qdrantApi": {
@@ -734,7 +942,7 @@
       "typeVersion": 1,
       "position": [
         1520,
-        1350
+        1650
       ],
       "credentials": {
         "ollamaApi": {
@@ -745,7 +953,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// RAG: دمج المقاطع المسترجعة من Qdrant مع سؤال المستخدم\nconst q = $('تجهيز السياق والتقويم').first().json.text;\nconst chunks = $input.all().map(i => i.json).filter(j => j.document && j.document.pageContent);\nconst context = chunks.map((c, i) => `[${i + 1}] ${c.document.pageContent}`).join('\\n\\n');\nconst sources = chunks.map(c => `${(c.document.metadata || {}).source || 'kb'} (${(c.score ?? 0).toFixed(2)})`);\nconst prompt = `المعلومات المسترجعة من قاعدة معرفة العيادة:\\n${context || 'لا توجد معلومات.'}\\n\\nالسؤال: ${q}\\n\\nأجب بالعربية بإيجاز ودقة اعتماداً على المعلومات أعلاه فقط. إذا لم تجد الجواب فيها فقل إن المعلومة غير متوفرة لديك.`;\nreturn [{ json: { prompt, sources } }];"
+        "jsCode": "// RAG: دمج المقاطع المسترجعة من Qdrant مع سؤال الرئيس\nconst q = $('تجهيز السياق والتقويم').first().json.text;\nconst chunks = $input.all().map(i => i.json).filter(j => j.document && j.document.pageContent);\nconst context = chunks.map((c, i) => `[${i + 1}] ${c.document.pageContent}`).join('\\n\\n');\nconst sources = chunks.map(c => `${(c.document.metadata || {}).source || 'kb'} (${(c.score ?? 0).toFixed(2)})`);\nconst prompt = `المعلومات المسترجعة من قاعدة معرفة الجامعة:\\n${context || 'لا توجد معلومات.'}\\n\\nالسؤال: ${q}\\n\\nأجب بالعربية بإيجاز ودقة اعتماداً على المعلومات أعلاه فقط. إذا لم تجد الجواب فيها فقل إن المعلومة غير متوفرة لديك.`;\nreturn [{ json: { prompt, sources } }];"
       },
       "id": "ecf81106-e6d6-59a1-913a-b49939e1d60f",
       "name": "بناء سياق RAG",
@@ -753,7 +961,7 @@
       "typeVersion": 2,
       "position": [
         1820,
-        1150
+        1450
       ]
     },
     {
@@ -764,7 +972,7 @@
           "messageValues": [
             {
               "type": "SystemMessagePromptTemplate",
-              "message": "أنت سكرتيرة عيادة الشفاء التخصصية. تجيبين عن أسئلة المراجعين والموظفين بالعربية بجمل قصيرة وواضحة، بالاعتماد فقط على المعلومات المسترجعة المعطاة."
+              "message": "أنت السكرتيرة الافتراضية في مكتب رئيس الجامعة. تجيبين عن الأسئلة بالعربية بجمل قصيرة وواضحة، بالاعتماد فقط على المعلومات المسترجعة المعطاة."
             }
           ]
         }
@@ -775,8 +983,11 @@
       "typeVersion": 1.5,
       "position": [
         2040,
-        1150
-      ]
+        1450
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -793,7 +1004,7 @@
       "typeVersion": 1,
       "position": [
         2040,
-        1350
+        1650
       ],
       "credentials": {
         "ollamaApi": {
@@ -804,15 +1015,15 @@
     },
     {
       "parameters": {
-        "jsCode": "// صياغة الرد النهائي بالعربية حسب النية ونتيجة التنفيذ في قاعدة البيانات\nconst n = JSON.parse(JSON.stringify($('التحقق وتطبيع البيانات').first().json));\nconst ctx = $('تجهيز السياق والتقويم').first().json;\nconst rows = $input.all().map(i => i.json).filter(j => j && Object.keys(j).length);\nconst DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];\nconst run = name => { try { return $(name).first().json; } catch (e) { return null; } };\nconst dayName = d => { const dt = DateTime.fromISO(d); return `${DAYS[dt.weekday % 7]} ${dt.toFormat('d/M/yyyy')}`; };\nconst t12 = hm => { if (!hm) return ''; let [h, m] = hm.split(':').map(Number); const p = h < 12 ? 'صباحاً' : (h < 17 ? 'ظهراً' : 'مساءً');\n  if (h > 12) h -= 12; if (h === 0) h = 12; return `${h}:${String(m).padStart(2, '0')} ${p}`; };\nconst dayRel = d => d === ctx.today ? 'اليوم' : dayName(d);\nconst workDays = arr => (arr || []).map(i => DAYS[i]).join('، ');\nconst f = n.f || {}; const doc = n.doctor;\nlet reply = n.reply || '';\nlet data = null;\n\nswitch (n.intent) {\n  case 'book_appointment': {\n    const slot = (run('التحقق من توفر الموعد') || {}).slot || {};\n    const saved = rows.find(r => r.appointment_id);\n    if (saved) {\n      reply = `✅ تم حجز موعد للمريض ${saved.patient} مع ${slot.doctor} (${slot.specialty}) يوم ${dayName(saved.day)} الساعة ${t12(saved.hm)}.`;\n      if (saved.is_new) reply += `\\n🗂️ مريض جديد: تم فتح ملف له في النظام.`;\n      reply += `\\n🔔 سيصل تذكير بالبريد للطبيب الساعة ${t12(saved.remind_hm)}.`;\n      data = saved;\n    } else {\n      const why = {\n        past: 'هذا الوقت قد مضى.',\n        day_off: `${slot.doctor} لا يداوم يوم ${DAYS[DateTime.fromISO(f.date).weekday % 7]}. أيام دوامه: ${workDays(slot.work_days)}.`,\n        outside_hours: `الساعة ${t12(f.time)} خارج دوام ${slot.doctor} (من ${t12(slot.work_start)} إلى ${t12(slot.work_end)}).`,\n        conflict: `هذا الوقت محجوز مسبقاً عند ${slot.doctor} للمريض ${slot.conflict_with}.`,\n      }[slot.reason] || 'تعذر حجز هذا الموعد.';\n      reply = `⚠️ ${why}`;\n      if ((slot.suggestions || []).length)\n        reply += `\\nأقرب الأوقات المتاحة ${slot.suggest_day && slot.suggest_day !== f.date ? 'يوم ' + dayName(slot.suggest_day) : 'في نفس اليوم'}: ${slot.suggestions.map(t12).join('، ')}.\\nهل أحجز أحدها؟`;\n      n.focus_date = slot.suggest_day || f.date;\n    }\n    break;\n  }\n  case 'cancel_appointment': {\n    const r = rows.find(x => x.id);\n    reply = r ? `🗑️ تم إلغاء موعد المريض ${r.patient} مع ${r.doctor} يوم ${dayName(r.day)} الساعة ${t12(r.hm)}، وحُذف التذكير المرتبط به.`\n              : `لم أجد موعداً قادماً للمريض ${f.patient_name}${f.date ? ' يوم ' + dayName(f.date) : ''}.`;\n    if (r) n.focus_date = r.day;\n    break;\n  }\n  case 'reschedule_appointment': {\n    const r = (rows[0] || {}).r || {};\n    if (r.ok) { reply = `🔁 تم نقل موعد المريض ${r.patient} مع ${r.doctor} من ${dayName(r.old_day)} ${t12(r.old_time)} إلى ${dayName(r.day)} الساعة ${t12(r.time)}.`; n.focus_date = r.day; }\n    else if (r.reason === 'not_found') reply = `لم أجد موعداً قادماً للمريض ${f.patient_name}.`;\n    else {\n      const why = { past: 'الوقت الجديد قد مضى.', day_off: `${r.doctor} لا يداوم في ذلك اليوم.`,\n        outside_hours: `الوقت الجديد خارج دوام ${r.doctor} (${t12(r.work_start)} - ${t12(r.work_end)}).`,\n        conflict: `الوقت الجديد محجوز للمريض ${r.conflict_with}.` }[r.reason] || 'تعذر تعديل الموعد.';\n      reply = `⚠️ ${why}` + ((r.suggestions || []).length ? `\\nأوقات متاحة يوم ${dayName(r.suggest_day)}: ${r.suggestions.map(t12).join('، ')}.` : '');\n    }\n    break;\n  }\n  case 'list_appointments': {\n    const list = rows.filter(x => x.hm);\n    const who = [f.patient_name ? `للمريض ${f.patient_name}` : '', doc ? `عند ${doc.name}` : ''].filter(Boolean).join(' ');\n    const when = f.date ? dayRel(f.date) : 'القادمة';\n    if (!list.length) reply = `لا توجد مواعيد ${who} ${f.date ? dayRel(f.date) : 'قادمة'}.`.replace(/\\s+/g, ' ');\n    else {\n      reply = `📅 ${['المواعيد', who, when].filter(Boolean).join(' ')} (${list.length}):\\n` + list.map((a, i) =>\n        `${i + 1}. ${f.date ? '' : dayName(a.day) + ' '}${t12(a.hm)} — ${a.patient} مع ${a.doctor} (${a.specialty})`).join('\\n');\n    }\n    data = list;\n    break;\n  }\n  case 'check_availability': {\n    const list = rows.filter(x => x.hm).map(x => x.hm);\n    const dow = DateTime.fromISO(f.date).weekday % 7;\n    if (!doc.work_days.includes(dow)) reply = `${doc.name} لا يداوم يوم ${DAYS[dow]}. أيام دوامه: ${workDays(doc.work_days)}، من ${t12(doc.ws)} إلى ${t12(doc.we)}.`;\n    else if (!list.length) reply = `لا توجد أوقات متاحة عند ${doc.name} ${dayRel(f.date)}.`;\n    else reply = `🕒 الأوقات المتاحة عند ${doc.name} (${doc.specialty}) ${dayRel(f.date)} — ${list.length} موعد:\\n${list.slice(0, 12).map(t12).join('، ')}${list.length > 12 ? '، ...' : ''}`;\n    data = list;\n    break;\n  }\n  case 'add_task': {\n    const t = rows.find(x => x.id) || {};\n    reply = `📝 تمت إضافة المهمة: \"${t.title}\"${t.priority === 'high' ? ' (أولوية عالية)' : ''}${t.due ? `، موعدها ${dayName(t.due.slice(0, 10))} ${t12(t.due.slice(11))}` : ''}.` +\n            (Number(t.reminders) ? '\\n🔔 سيصلك تذكير في وقتها.' : '');\n    break;\n  }\n  case 'list_tasks': {\n    const list = rows.filter(x => x.title);\n    reply = list.length ? `📋 المهام المفتوحة (${list.length}):\\n` + list.map((t, i) => `${i + 1}. ${t.title}${t.priority === 'high' ? ' 🔴' : ''}${t.due ? ' — ' + t.due : ''}`).join('\\n')\n                        : 'لا توجد مهام مفتوحة حالياً 👌';\n    break;\n  }\n  case 'complete_task': {\n    const t = rows.find(x => x.id);\n    reply = t ? `✔️ تم تعليم المهمة \"${t.title}\" كمنجزة.` : `لم أجد مهمة مفتوحة باسم \"${f.task_title}\".`;\n    break;\n  }\n  case 'set_reminder': {\n    const r = rows.find(x => x.id) || {};\n    reply = `🔔 تم ضبط تذكير \"${f.reminder_text}\" ${r.day === ctx.today ? 'اليوم' : 'يوم ' + dayName(r.day)} الساعة ${t12(r.hm)}، وسيصل بالبريد الإلكتروني.`;\n    break;\n  }\n  case 'list_reminders': {\n    const list = rows.filter(x => x.message);\n    reply = list.length ? `🔔 التذكيرات القادمة:\\n` + list.map((r, i) => `${i + 1}. ${dayRel(r.day)} ${t12(r.hm)} — ${r.message}`).join('\\n') : 'لا توجد تذكيرات قادمة.';\n    break;\n  }\n  case 'question': {\n    reply = String((rows[0] || {}).text || '').trim() || 'المعلومة غير متوفرة لدي.';\n    const rag = run('بناء سياق RAG');\n    if (rag) n.extracted.rag_sources = rag.sources;\n    break;\n  }\n}\nconst ms = Date.now() - ctx.started;\nreturn [{ json: { reply, intent: n.intent, extracted: n.extracted, ms, focus_date: n.focus_date || null, data,\n  session_id: ctx.session_id, text: ctx.text } }];"
+        "jsCode": "// صياغة الرد النهائي بالعربية حسب النية ونتيجة التنفيذ\nconst n = JSON.parse(JSON.stringify($('التحقق وتطبيع البيانات').first().json));\nconst ctx = $('تجهيز السياق والتقويم').first().json;\nconst rows = $input.all().map(i => i.json).filter(j => j && Object.keys(j).length);\nconst DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];\nconst run = name => { try { return $(name).first().json; } catch (e) { return null; } };\nconst dayName = d => { const dt = DateTime.fromISO(String(d).slice(0, 10)); return `${DAYS[dt.weekday % 7]} ${dt.toFormat('d/M')}`; };\nconst t12 = hm => { if (!hm) return ''; let [h, m] = hm.split(':').map(Number); const p = h < 12 ? 'صباحاً' : (h < 17 ? 'ظهراً' : 'مساءً');\n  if (h > 12) h -= 12; if (h === 0) h = 12; return `${h}:${String(m).padStart(2, '0')} ${p}`; };\nconst dayRel = d => d === ctx.today ? 'اليوم' : dayName(d);\nconst optLine = (o, i) => `${i + 1}) ${dayName(o.day)} الساعة ${t12(o.hm)}`;\nconst probLine = p => p.who ? `${p.who}: ${p.detail}` : p.detail;\nconst f = n.f || {};\nlet reply = n.reply || '';\nlet pending = null;\n\nswitch (n.intent) {\n  case 'schedule_meeting': {\n    const d = run('اختيار الوقت الأنسب') || {};\n    const b = (rows.find(x => x.r) || {}).r;\n    const opts = d.options || [];\n    const who = (d.names || []).length ? ` مع ${d.names.join('، ')}` : '';\n    if (b && b.ok) {\n      reply = `✅ حجزتُ «${b.title}»${who} يوم ${dayName(b.day)} من ${t12(b.hm)} إلى ${t12(b.end_hm)}، في ${b.location}.`;\n      if (d.mode === 'auto' && opts[0]) reply += `\\n💡 اخترتُ هذا الوقت لأنه الأنسب: ${opts[0].reasons.join('، ')}.`;\n      if (b.invited) reply += `\\n📨 أرسلتُ الدعوات بالبريد إلى ${b.invited} ${b.invited > 2 ? 'مشاركين' : 'مشارك'}، وسأذكّر الجميع قبل الموعد.`;\n      const alt = d.mode === 'auto' ? opts.slice(1) : [];\n      if (alt.length) reply += `\\nبدائل متاحة: ${alt.map((o, i) => optLine(o, i + 1)).join(' · ')}. قل «الخيار الثاني» مثلاً لأنقله.`;\n      pending = { meeting_id: b.meeting_id, title: d.title, people: d.people, minutes: d.minutes, location: d.location, options: opts };\n    } else if (b && !b.ok) {\n      reply = '⚠️ تعذّر الحجز لأن أحد المشاركين انشغل في الوقت نفسه للتو. اطلب مرة أخرى لأقترح وقتاً آخر.';\n    } else if (d.mode === 'exact_conflict') {\n      reply = `⚠️ الوقت المطلوب غير مناسب:\\n• ${(d.chk.problems || []).map(probLine).join('\\n• ')}`;\n      reply += opts.length ? `\\nأنسب الأوقات التي يتفرغ فيها الجميع:\\n${opts.map(optLine).join('\\n')}\\nأي خيار أعتمد؟` : '\\nولم أجد وقتاً مشتركاً خلال الفترة القريبة.';\n      pending = { meeting_id: null, title: d.title, people: d.people, minutes: d.minutes, location: d.location, options: opts };\n    } else if (d.mode === 'propose') {\n      reply = `📋 أنسب الأوقات لـ«${d.title}»${who} (${d.minutes} دقيقة):\\n${opts.map((o, i) => `${optLine(o, i)} — ${o.reasons.join('، ')}`).join('\\n')}\\nأي خيار أعتمد؟`;\n      pending = { meeting_id: null, title: d.title, people: d.people, minutes: d.minutes, location: d.location, options: opts };\n    } else {\n      reply = `لم أجد وقتاً يتفرغ فيه الجميع${who} خلال الفترة المطلوبة. هل أبحث في الأسبوع الذي بعده؟`;\n    }\n    n.focus_date = b && b.ok ? b.day : (opts[0] ? opts[0].day : n.focus_date);\n    break;\n  }\n  case 'choose_option': {\n    const r = (rows[0] || {}).r || {};\n    if (r.ok) { reply = `✅ اعتمدتُ الخيار ${n.choice.rank}: «${r.title}» يوم ${dayName(r.day)} الساعة ${t12(r.hm)}.\\n📨 أبلغتُ المشاركين بالموعد. وسأتذكّر أنك تفضّل هذا الوقت.`; n.focus_date = r.day; }\n    else reply = '⚠️ لم يعد هذا الوقت متاحاً. اطلب تنظيم الاجتماع من جديد لأقترح أوقاتاً أخرى.';\n    break;\n  }\n  case 'cancel_meeting': {\n    const r = (rows[0] || {}).r || {};\n    reply = r.ok ? `🗑️ ألغيتُ «${r.title}» (${dayName(r.day)} الساعة ${t12(r.hm)})${r.participants ? `، وأرسلتُ اعتذاراً إلى: ${r.participants}` : ''}.`\n                 : 'لم أجد اجتماعاً قادماً بهذا الوصف.';\n    if (r.ok) n.focus_date = r.day;\n    break;\n  }\n  case 'reschedule_meeting': {\n    const r = (rows[0] || {}).r || {};\n    if (r.ok) {\n      reply = `🔁 نقلتُ «${r.title}» من ${dayName(r.old_day)} ${t12(r.old_hm)} إلى ${dayName(r.day)} الساعة ${t12(r.hm)}، وأبلغتُ المشاركين.`;\n      if ((r.warnings || []).length) reply += `\\nℹ️ تنبيه: ${r.warnings.join('، ')}.`;\n      n.focus_date = r.day;\n    } else if (r.reason === 'not_found') reply = 'لم أجد اجتماعاً قادماً بهذا الوصف.';\n    else if (r.reason === 'conflict') {\n      reply = `⚠️ لا يمكن نقل «${r.title}» إلى هذا الوقت:\\n• ${(r.problems || []).map(probLine).join('\\n• ')}`;\n      if ((r.options || []).length) { reply += `\\nأقرب الأوقات المناسبة:\\n${r.options.map(optLine).join('\\n')}\\nأي خيار أعتمد؟`;\n        pending = { meeting_id: r.meeting_id, title: r.title, people: [], minutes: null, location: null, options: r.options }; }\n    } else reply = 'تعذّر نقل الاجتماع.';\n    break;\n  }\n  case 'list_schedule': {\n    const list = rows.filter(x => x.hm);\n    const range = n.from === n.to ? dayRel(n.from) : `من ${dayName(n.from)} إلى ${dayName(n.to)}`;\n    const whose = n.who ? `جدول ${n.names[0]}` : 'جدولك';\n    if (!list.length) reply = `📅 ${whose} ${range}: لا توجد اجتماعات.`;\n    else reply = `📅 ${whose} ${range} (${list.length}):\\n` + list.map((m, i) =>\n      `${i + 1}. ${n.from === n.to ? '' : dayName(m.day) + ' '}${t12(m.hm)}–${t12(m.end_hm)} · ${m.title}${m.people ? ' — مع ' + m.people : ''}`).join('\\n');\n    break;\n  }\n  case 'find_free_time': {\n    const opts = (rows[0] || {}).options || [];\n    const who = n.names.length ? `أنت و${n.names.join(' و')}` : 'أنت';\n    reply = opts.length ? `🕒 أوقات يتفرغ فيها ${who} (${n.minutes} دقيقة):\\n${opts.map(optLine).join('\\n')}\\nقل «نظّمي اجتماعاً…» أو اختر رقماً لأحجزه.`\n                        : `لا أجد وقت فراغ مشتركاً ل${who} في هذه الفترة.`;\n    if (opts.length) pending = { meeting_id: null, title: n.names.length ? 'اجتماع مع ' + n.names.join(' و') : 'وقت محجوز', people: n.people, minutes: n.minutes, location: null, options: opts };\n    break;\n  }\n  case 'set_preference': {\n    const r = rows.find(x => x.id) || {};\n    reply = `⭐ حفظتُ تفضيلك: ${r.description}.${Number(r.replaced) ? ' (حلّ محل تفضيل سابق من النوع نفسه)' : ''}\\nسأراعيه في كل اقتراح وحجز، وفي الطلبات التي تصل بالبريد.`;\n    break;\n  }\n  case 'list_preferences': {\n    const list = rows.filter(x => x.description);\n    reply = list.length ? `⭐ تفضيلاتك المحفوظة:\\n${list.map((p, i) => `${i + 1}. ${p.description}`).join('\\n')}` : 'لا توجد تفضيلات محفوظة بعد.';\n    break;\n  }\n  case 'remove_preference': {\n    const list = rows.filter(x => x.description);\n    reply = list.length ? `🗑️ ألغيتُ: ${list.map(p => p.description).join('، ')}.` : 'لم أجد تفضيلاً بهذا الوصف.';\n    break;\n  }\n  case 'add_task': {\n    const t = rows.find(x => x.id) || {};\n    reply = `📝 سجّلتُ المهمة: «${t.title}»${t.priority === 'high' ? ' (أولوية عالية)' : ''}${t.due ? `، موعدها ${dayName(t.due.slice(0, 10))} ${t12(t.due.slice(11))}` : ''}.`\n            + (Number(t.reminders) ? '\\n🔔 سأذكّرك في وقتها.' : '');\n    break;\n  }\n  case 'list_tasks': {\n    const list = rows.filter(x => x.title);\n    reply = list.length ? `📋 مهامك المفتوحة (${list.length}):\\n` + list.map((t, i) => `${i + 1}. ${t.title}${t.priority === 'high' ? ' 🔴' : ''}${t.due ? ' — ' + t.due : ''}`).join('\\n')\n                        : 'لا توجد مهام مفتوحة 👌';\n    break;\n  }\n  case 'complete_task': {\n    const t = rows.find(x => x.id);\n    reply = t ? `✔️ علّمتُ المهمة «${t.title}» كمنجزة.` : `لم أجد مهمة مفتوحة باسم «${f.task_title}».`;\n    break;\n  }\n  case 'set_reminder': {\n    const r = rows.find(x => x.id) || {};\n    reply = `🔔 سأذكّرك بـ«${f.reminder_text}» ${r.day === ctx.today ? 'اليوم' : 'يوم ' + dayName(r.day)} الساعة ${t12(r.hm)} بالبريد.`;\n    break;\n  }\n  case 'list_reminders': {\n    const list = rows.filter(x => x.message);\n    reply = list.length ? `🔔 تذكيراتك القادمة:\\n` + list.map((r, i) => `${i + 1}. ${dayRel(r.day)} ${t12(r.hm)} — ${r.message}`).join('\\n') : 'لا توجد تذكيرات قادمة.';\n    break;\n  }\n  case 'question': {\n    reply = String((rows[0] || {}).text || '').trim() || 'المعلومة غير متوفرة لدي.';\n    const rag = run('بناء سياق RAG');\n    if (rag) n.extracted.rag_sources = rag.sources;\n    break;\n  }\n}\nif (pending) n.extracted.pending = pending;\nconst ms = Date.now() - ctx.started;\nreturn [{ json: { reply, intent: n.intent, extracted: n.extracted, ms, focus_date: n.focus_date || null,\n  session_id: ctx.session_id, text: ctx.text } }];"
       },
       "id": "d90c74b8-d133-5cc6-9c1a-2abd463821d9",
       "name": "صياغة الرد",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2420,
-        600
+        2520,
+        700
       ]
     },
     {
@@ -828,8 +1039,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.6,
       "position": [
-        2640,
-        600
+        2740,
+        700
       ],
       "credentials": {
         "postgres": {
@@ -858,117 +1069,105 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        2860,
-        600
+        2960,
+        700
       ]
     },
     {
       "parameters": {
-        "content": "## 🧠 فهم اللغة الطبيعية\nيستقبل الطلب من الواجهة، ويجهّز التقويم وقائمة الأطباء، ثم يستخرج النموذج المحلي (Ollama) **النية والتاريخ والوقت والأسماء** بصيغة JSON.",
+        "content": "## 🧠 فهم أمر رئيس الجامعة\nيستقبل الأمر مكتوباً أو منطوقاً، ويجهّز جهات الاتصال والتقويم، ثم يستخرج النموذج المحلي **النية والمشاركين والتاريخ والوقت والمدة** بصيغة JSON.",
         "width": 1000,
         "height": 170,
         "color": 5
       },
-      "id": "98f7186a-019a-5917-bd26-a6a5ce9c7d17",
-      "name": "ملاحظة 27",
+      "id": "dc0e62fe-5723-5bb5-be1f-1a595ed2ba18",
+      "name": "ملاحظة 32",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
         -20,
-        370
+        470
       ]
     },
     {
       "parameters": {
-        "content": "## ⚙️ التنفيذ الآلي\nكل نية تذهب إلى فرعها: التحقق من توفر الموعد وحفظه في PostgreSQL، المهام، التذكيرات، أو الإجابة عن الأسئلة عبر **RAG** (Qdrant + bge-m3).",
-        "width": 900,
+        "content": "## ⚙️ التنفيذ دون تدخل أحد\nتنظيم الاجتماعات: فحص توفر **كل المشاركين** واختيار **الوقت الأنسب** حسب تفضيلات الرئيس، ثم الحجز وإرسال الدعوات. وكذلك النقل والإلغاء والتفضيلات والمهام والتذكيرات والأسئلة (RAG).",
+        "width": 1000,
         "height": 170,
         "color": 4
       },
-      "id": "b3673634-1b49-5769-a5b0-b8974367909a",
-      "name": "ملاحظة 28",
+      "id": "07929856-409e-5ea9-ac08-c2a816df3f1b",
+      "name": "ملاحظة 33",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
         1480,
-        -360
+        -560
       ]
     }
   ],
   "connections": {
-    "التحقق من توفر الموعد": {
-      "main": [
-        [
-          {
-            "node": "هل الموعد متاح؟",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "هل الموعد متاح؟": {
-      "main": [
-        [
-          {
-            "node": "حفظ الموعد والتذكير",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "صياغة الرد",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "حفظ الموعد والتذكير": {
-      "main": [
-        [
-          {
-            "node": "صياغة الرد",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "توجيه حسب النية": {
       "main": [
         [
           {
-            "node": "التحقق من توفر الموعد",
+            "node": "فحص التوفر واقتراح الأوقات",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "إلغاء الموعد",
+            "node": "إلغاء الاجتماع وإشعار المشاركين",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "تعديل الموعد",
+            "node": "نقل الاجتماع وإشعار المشاركين",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "جلب المواعيد",
+            "node": "جلب الجدول",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "حساب الأوقات المتاحة",
+            "node": "البحث عن أوقات الفراغ",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "اعتماد الخيار المختار",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "حفظ التفضيل",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "جلب التفضيلات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "إلغاء التفضيل",
             "type": "main",
             "index": 0
           }
@@ -1024,7 +1223,47 @@
         ]
       ]
     },
-    "إلغاء الموعد": {
+    "فحص التوفر واقتراح الأوقات": {
+      "main": [
+        [
+          {
+            "node": "اختيار الوقت الأنسب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "اختيار الوقت الأنسب": {
+      "main": [
+        [
+          {
+            "node": "هل نحجز؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "هل نحجز؟": {
+      "main": [
+        [
+          {
+            "node": "حجز الاجتماع وإرسال الدعوات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "صياغة الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حجز الاجتماع وإرسال الدعوات": {
       "main": [
         [
           {
@@ -1035,7 +1274,7 @@
         ]
       ]
     },
-    "تعديل الموعد": {
+    "إلغاء الاجتماع وإشعار المشاركين": {
       "main": [
         [
           {
@@ -1046,7 +1285,7 @@
         ]
       ]
     },
-    "جلب المواعيد": {
+    "نقل الاجتماع وإشعار المشاركين": {
       "main": [
         [
           {
@@ -1057,7 +1296,62 @@
         ]
       ]
     },
-    "حساب الأوقات المتاحة": {
+    "جلب الجدول": {
+      "main": [
+        [
+          {
+            "node": "صياغة الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "البحث عن أوقات الفراغ": {
+      "main": [
+        [
+          {
+            "node": "صياغة الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "اعتماد الخيار المختار": {
+      "main": [
+        [
+          {
+            "node": "صياغة الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حفظ التفضيل": {
+      "main": [
+        [
+          {
+            "node": "صياغة الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "جلب التفضيلات": {
+      "main": [
+        [
+          {
+            "node": "صياغة الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "إلغاء التفضيل": {
       "main": [
         [
           {
@@ -1182,14 +1476,14 @@
       "main": [
         [
           {
-            "node": "جلب الأطباء وسياق المحادثة",
+            "node": "جلب جهات الاتصال والتفضيلات والسياق",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "جلب الأطباء وسياق المحادثة": {
+    "جلب جهات الاتصال والتفضيلات والسياق": {
       "main": [
         [
           {

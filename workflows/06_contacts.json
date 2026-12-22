@@ -1,0 +1,565 @@
+{
+  "id": "wfDoctors0000001",
+  "name": "6. جهات الاتصال والتفضيلات",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "contacts",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "bd49dafe-155d-5d50-a324-fa5060946c15",
+      "name": "طلب جهات الاتصال",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "ac12096d-027b-57f5-b389-93c1920222a3"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COALESCE(json_agg(x ORDER BY x.is_boss DESC, x.id), '[]'::json) AS contacts FROM (\n  SELECT c.id, c.name, c.role, c.keywords, c.groups, c.email, c.work_days, c.is_boss, c.internal,\n         to_char(c.work_start, 'HH24:MI') AS work_start, to_char(c.work_end, 'HH24:MI') AS work_end,\n         (SELECT count(*) FROM meeting_participants mp JOIN meetings m ON m.id = mp.meeting_id\n           WHERE mp.contact_id = c.id AND mp.active AND m.status = 'scheduled' AND m.starts_at >= now()) AS upcoming\n  FROM contacts c WHERE c.active\n) x;",
+        "options": {}
+      },
+      "id": "50d12a73-99ec-51f2-b933-6ec3a135f358",
+      "name": "جلب جهات الاتصال",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        200
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "f4253ad6-6c2c-5b1b-9489-04aa018a30bc",
+      "name": "إرسال القائمة",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "contacts-save",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "b2994892-5919-50d3-b3cc-b2d91d58b0ab",
+      "name": "حفظ جهة اتصال",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        480
+      ],
+      "webhookId": "97d4e92c-c82b-59b0-9b58-e37818334035"
+    },
+    {
+      "parameters": {
+        "jsCode": "// التحقق من بيانات جهة الاتصال القادمة من الواجهة\nconst b = $input.first().json.body || {};\nconst errors = [];\nconst name = String(b.name || '').trim().replace(/\\s+/g, ' ');\nif (!name) errors.push('الاسم');\nconst role = String(b.role || '').trim();\nif (!role) errors.push('المنصب');\nconst days = [...new Set((Array.isArray(b.work_days) ? b.work_days : []).map(Number).filter(d => d >= 0 && d <= 6))].sort();\nif (!days.length) errors.push('يوم دوام واحد على الأقل');\nconst hm = t => /^\\d{2}:\\d{2}$/.test(String(t || '')) ? String(t) : null;\nconst ws = hm(b.work_start), we = hm(b.work_end);\nif (!ws || !we || ws >= we) errors.push('ساعة بداية الدوام قبل ساعة نهايته');\nconst email = String(b.email || '').trim().toLowerCase();\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) errors.push('بريد إلكتروني صحيح');\nconst base = role.replace(/^(عميد|عميدة|مدير|مديرة|رئيس|رئيسة)\\s+/, '');\nconst keywords = String(b.keywords || '').trim() || [role, base].filter((v, i, a) => v && a.indexOf(v) === i).join('، ');\nconst groups = String(b.groups || '').trim();\nconst id = Number.isInteger(Number(b.id)) && Number(b.id) > 0 ? Number(b.id) : null;\nreturn [{ json: { ok: errors.length === 0, errors, id, name, role, keywords, email, groups, days: '{' + days.join(',') + '}', ws, we } }];"
+      },
+      "id": "cd160d4b-d141-5a30-8327-8022bc518663",
+      "name": "التحقق من البيانات",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cfba8e52-0bf9-4bdc-9ccb-8960b7c83a7b",
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "2d2f8236-33aa-5223-b0bb-cd4485c01ae2",
+      "name": "البيانات صحيحة؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- إضافة جهة اتصال جديدة (بدون رقم) أو تعديل موجودة (مع رقم)\nWITH v AS (\n  SELECT $1::int AS id, $2::text AS name, $3::text AS role, $4::text AS keywords, $5::text AS email,\n         $6::int[] AS days, $7::time AS ws, $8::time AS we, $9::text AS groups\n), upd AS (\n  UPDATE contacts c SET name = v.name, role = v.role, keywords = v.keywords, email = v.email,\n         work_days = v.days, work_start = v.ws, work_end = v.we, groups = v.groups\n  FROM v WHERE c.id = v.id AND c.active RETURNING c.id, c.name, false AS created\n), ins AS (\n  INSERT INTO contacts (name, role, keywords, email, work_days, work_start, work_end, groups)\n  SELECT name, role, keywords, email, days, ws, we, groups FROM v WHERE v.id IS NULL RETURNING id, name, true AS created\n)\nSELECT * FROM upd UNION ALL SELECT * FROM ins;",
+        "options": {
+          "queryReplacement": "={{ [ $json.id, $json.name, $json.role, $json.keywords, $json.email, $json.days, $json.ws, $json.we, $json.groups ] }}"
+        }
+      },
+      "id": "55903eca-ab1f-5ba0-86fb-4f32babc0762",
+      "name": "حفظ في قاعدة البيانات",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        680,
+        380
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nif (!r.id) return [{ json: { ok: false, message: 'لم أجد جهة الاتصال لتعديلها.' } }];\nreturn [{ json: { ok: true, id: r.id, message: r.created ? `✅ أُضيف ${r.name}، وصار بإمكانك تنظيم اجتماعات معه بالكلام.` : `✅ حُدّثت بيانات ${r.name}.` } }];"
+      },
+      "id": "57aeca65-b7ef-507f-be63-597df2ef0fdb",
+      "name": "رسالة الحفظ",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "465ba71e-8152-5ebe-86d7-b66f78351a52",
+      "name": "رد الحفظ",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:5678/webhook/ingest",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "a70a4581-8070-5411-8681-9672513e210a",
+      "name": "تحديث قاعدة المعرفة (RAG)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        380
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, message: 'يرجى إكمال: ' + $json.errors.join('، ') } }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "d1eddbf4-0818-5469-b33a-8ea7c254a3f0",
+      "name": "رد بالأخطاء",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        580
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "contacts-delete",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "e0079d30-2d7b-513f-9329-08a3d32055ef",
+      "name": "حذف جهة اتصال",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        800
+      ],
+      "webhookId": "61625654-6f42-589f-9c83-3ee4bc1a8839"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- لا يُحذف رئيس الجامعة ولا من لديه اجتماعات قادمة؛ والحذف يخفيه ويحفظ سجله\nWITH f AS (\n  SELECT count(*) AS n FROM meeting_participants mp JOIN meetings m ON m.id = mp.meeting_id\n   WHERE mp.contact_id = $1::int AND mp.active AND m.status = 'scheduled' AND m.starts_at >= now()\n), del AS (\n  UPDATE contacts SET active = false WHERE id = $1::int AND active AND NOT is_boss AND (SELECT n FROM f) = 0 RETURNING name\n)\nSELECT (SELECT name FROM del) AS deleted, (SELECT n FROM f) AS upcoming,\n       (SELECT name FROM contacts WHERE id = $1::int) AS name, (SELECT is_boss FROM contacts WHERE id = $1::int) AS boss;",
+        "options": {
+          "queryReplacement": "={{ [ $json.body.id ] }}"
+        }
+      },
+      "id": "6d043736-ec20-5507-85fe-5c8470a3d7f6",
+      "name": "الحذف إن لم تكن لديه اجتماعات قادمة",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        800
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nif (r.deleted) return [{ json: { ok: true, message: `🗑️ حُذف ${r.deleted} من جهات الاتصال، واجتماعاته السابقة محفوظة في السجل.` } }];\nif (r.boss) return [{ json: { ok: false, message: 'لا يمكن حذف رئيس الجامعة.' } }];\nif (Number(r.upcoming) > 0) return [{ json: { ok: false, message: `لا يمكن حذف ${r.name} لأن لديه ${r.upcoming} اجتماع قادم.` } }];\nreturn [{ json: { ok: false, message: 'لم أجد جهة الاتصال.' } }];"
+      },
+      "id": "a171d104-8d90-5276-b0f4-655acd334fc8",
+      "name": "رسالة الحذف",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "d910bbba-8aa0-5e69-a873-604b3c974403",
+      "name": "رد الحذف",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "preferences-delete",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "18d85679-338c-50b0-8c8a-cfadd97dd68e",
+      "name": "إلغاء تفضيل",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1020
+      ],
+      "webhookId": "50d67924-5af2-56e2-b0d3-13a9714f5b53"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE preferences SET active = false WHERE id = $1::int AND active RETURNING id, description;",
+        "options": {
+          "queryReplacement": "={{ [ $json.body.id ] }}"
+        }
+      },
+      "id": "0704544a-114c-5a1c-9a7c-1b7bae70b336",
+      "name": "إيقاف التفضيل",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        220,
+        1020
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: !!$json.id, message: $json.id ? '🗑️ أُلغي التفضيل: ' + $json.description : 'لم أجد التفضيل.' } }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "a220adbc-e039-52ea-b45f-ecb53c107562",
+      "name": "رد الإلغاء",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        1020
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 👥 جهات الاتصال والتفضيلات\nإضافة العمداء والمدراء وتعديلهم مع أيام وساعات دوامهم (تُستخدم في البحث عن وقت مشترك)، ثم تحديث قاعدة المعرفة تلقائياً. وإلغاء تفضيلات الرئيس من الواجهة.",
+        "width": 900,
+        "height": 180,
+        "color": 5
+      },
+      "id": "b2ca9ec0-0a31-53d7-b0a9-3e57266790b4",
+      "name": "ملاحظة 18",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        -40
+      ]
+    }
+  ],
+  "connections": {
+    "طلب جهات الاتصال": {
+      "main": [
+        [
+          {
+            "node": "جلب جهات الاتصال",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "جلب جهات الاتصال": {
+      "main": [
+        [
+          {
+            "node": "إرسال القائمة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حفظ جهة اتصال": {
+      "main": [
+        [
+          {
+            "node": "التحقق من البيانات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "التحقق من البيانات": {
+      "main": [
+        [
+          {
+            "node": "البيانات صحيحة؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "البيانات صحيحة؟": {
+      "main": [
+        [
+          {
+            "node": "حفظ في قاعدة البيانات",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "رد بالأخطاء",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حفظ في قاعدة البيانات": {
+      "main": [
+        [
+          {
+            "node": "رسالة الحفظ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "رسالة الحفظ": {
+      "main": [
+        [
+          {
+            "node": "رد الحفظ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "رد الحفظ": {
+      "main": [
+        [
+          {
+            "node": "تحديث قاعدة المعرفة (RAG)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حذف جهة اتصال": {
+      "main": [
+        [
+          {
+            "node": "الحذف إن لم تكن لديه اجتماعات قادمة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "الحذف إن لم تكن لديه اجتماعات قادمة": {
+      "main": [
+        [
+          {
+            "node": "رسالة الحذف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "رسالة الحذف": {
+      "main": [
+        [
+          {
+            "node": "رد الحذف",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "إلغاء تفضيل": {
+      "main": [
+        [
+          {
+            "node": "إيقاف التفضيل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "إيقاف التفضيل": {
+      "main": [
+        [
+          {
+            "node": "رد الإلغاء",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Damascus",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": []
+}

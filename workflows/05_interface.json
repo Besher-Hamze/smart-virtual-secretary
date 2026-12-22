@@ -84,7 +84,7 @@
     {
       "parameters": {
         "operation": "executeQuery",
-        "query": "SELECT json_build_object(\n  'date', $1::date,\n  'appointments', COALESCE((SELECT json_agg(json_build_object('id', a.id, 'time', to_char(a.starts_at, 'HH24:MI'), 'patient', p.full_name,\n        'doctor', d.name, 'specialty', d.specialty, 'status', a.status) ORDER BY a.starts_at)\n     FROM appointments a JOIN patients p ON p.id = a.patient_id JOIN doctors d ON d.id = a.doctor_id\n     WHERE a.starts_at::date = $1::date), '[]'::json),\n  'tasks', COALESCE((SELECT json_agg(json_build_object('id', id, 'title', title, 'priority', priority, 'status', status,\n        'due', to_char(due_at, 'YYYY-MM-DD HH24:MI')) ORDER BY status DESC, (priority = 'high') DESC, id DESC)\n     FROM (SELECT * FROM tasks ORDER BY id DESC LIMIT 40) t), '[]'::json),\n  'reminders', COALESCE((SELECT json_agg(json_build_object('id', id, 'message', message, 'recipient', recipient,\n        'time', to_char(remind_at, 'HH24:MI'), 'day', to_char(remind_at, 'YYYY-MM-DD'), 'sent', sent_at IS NOT NULL) ORDER BY remind_at DESC)\n     FROM (SELECT * FROM reminders ORDER BY remind_at DESC LIMIT 40) r), '[]'::json),\n  'documents', COALESCE((SELECT json_agg(json_build_object('id', x.id, 'filename', x.filename, 'title', x.title, 'doc_type', x.doc_type,\n        'summary', x.summary, 'patient_name', x.patient_name, 'department', dp.name) ORDER BY x.id DESC)\n     FROM (SELECT * FROM documents ORDER BY id DESC LIMIT 30) x LEFT JOIN departments dp ON dp.id = x.department_id), '[]'::json),\n  'stats', json_build_object(\n     'appointments', (SELECT count(*) FROM appointments WHERE status = 'scheduled' AND starts_at::date = $1::date),\n     'open_tasks', (SELECT count(*) FROM tasks WHERE status = 'open'),\n     'pending_reminders', (SELECT count(*) FROM reminders WHERE sent_at IS NULL),\n     'documents', (SELECT count(*) FROM documents))\n) AS d;",
+        "query": "SELECT json_build_object(\n  'date', $1::date,\n  'meetings', COALESCE((SELECT json_agg(json_build_object('id', m.id, 'time', to_char(m.starts_at, 'HH24:MI'), 'end', to_char(m.ends_at, 'HH24:MI'),\n        'title', m.title, 'location', m.location, 'source', m.source, 'status', m.status,\n        'people', (SELECT string_agg(c.name, '، ' ORDER BY c.id) FROM meeting_participants mp JOIN contacts c ON c.id = mp.contact_id\n                   WHERE mp.meeting_id = m.id AND NOT c.is_boss)) ORDER BY m.starts_at)\n     FROM meetings m WHERE m.starts_at::date = $1::date\n       AND EXISTS (SELECT 1 FROM meeting_participants mp WHERE mp.meeting_id = m.id AND mp.contact_id = boss_id())), '[]'::json),\n  'tasks', COALESCE((SELECT json_agg(json_build_object('id', id, 'title', title, 'priority', priority, 'status', status,\n        'due', to_char(due_at, 'YYYY-MM-DD HH24:MI')) ORDER BY status DESC, (priority = 'high') DESC, id DESC)\n     FROM (SELECT * FROM tasks ORDER BY id DESC LIMIT 40) t), '[]'::json),\n  'outbox', COALESCE((SELECT json_agg(json_build_object('id', id, 'kind', kind, 'subject', subject, 'to', COALESCE(recipient_name, recipient),\n        'time', to_char(remind_at, 'HH24:MI'), 'day', to_char(remind_at, 'YYYY-MM-DD'), 'sent', sent_at IS NOT NULL) ORDER BY remind_at DESC, id DESC)\n     FROM (SELECT * FROM reminders ORDER BY remind_at DESC, id DESC LIMIT 60) r), '[]'::json),\n  'inbox', COALESCE((SELECT json_agg(json_build_object('id', r.id, 'from', r.from_name, 'email', r.from_email, 'subject', r.subject,\n        'status', r.status, 'reply', r.reply, 'time', to_char(r.created_at, 'YYYY-MM-DD HH24:MI'),\n        'meeting', (SELECT to_char(m.starts_at, 'YYYY-MM-DD HH24:MI') FROM meetings m WHERE m.id = r.meeting_id)) ORDER BY r.id DESC)\n     FROM (SELECT * FROM inbox_requests ORDER BY id DESC LIMIT 30) r), '[]'::json),\n  'documents', COALESCE((SELECT json_agg(json_build_object('id', x.id, 'filename', x.filename, 'title', x.title, 'doc_type', x.doc_type,\n        'summary', x.summary, 'person', x.person_name, 'department', dp.name) ORDER BY x.id DESC)\n     FROM (SELECT * FROM documents ORDER BY id DESC LIMIT 30) x LEFT JOIN departments dp ON dp.id = x.department_id), '[]'::json),\n  'preferences', COALESCE((SELECT json_agg(json_build_object('id', id, 'kind', kind, 'description', description) ORDER BY id)\n     FROM preferences WHERE active), '[]'::json),\n  'stats', json_build_object(\n     'meetings', (SELECT count(*) FROM meetings m WHERE m.status = 'scheduled' AND m.starts_at::date = $1::date\n                    AND EXISTS (SELECT 1 FROM meeting_participants mp WHERE mp.meeting_id = m.id AND mp.contact_id = boss_id())),\n     'open_tasks', (SELECT count(*) FROM tasks WHERE status = 'open'),\n     'sent_mail', (SELECT count(*) FROM reminders WHERE sent_at IS NOT NULL),\n     'inbox', (SELECT count(*) FROM inbox_requests))\n) AS d;",
         "options": {
           "queryReplacement": "={{ [ /^\\d{4}-\\d{2}-\\d{2}$/.test($json.query.date || '') ? $json.query.date : $now.setZone('Asia/Damascus').toISODate() ] }}"
         }
@@ -227,13 +227,82 @@
     },
     {
       "parameters": {
-        "content": "## 🖥️ الواجهة\n- **/webhook/app** صفحة السكرتيرة\n- **/webhook/dashboard** بيانات الجدول\n- **/webhook/voice** تحويل الصوت إلى نص محلياً عبر Whisper",
+        "httpMethod": "POST",
+        "path": "simulate-email",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "ef070262-316d-599a-8bd6-5d53a73dcde4",
+      "name": "محاكاة بريد وارد",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        860
+      ],
+      "webhookId": "485fffc7-f38d-5383-bc6d-3faf468071eb"
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.body.from_name }} <{{ $json.body.from_email }}>",
+        "toEmail": "office@uni.local",
+        "subject": "={{ $json.body.subject }}",
+        "emailFormat": "html",
+        "html": "={{ '<div dir=\"rtl\" style=\"font-family:Tahoma\">' + String($json.body.body || '').replace(/\\n/g, '<br>') + '</div>' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "a7bbfdb6-5bc1-5572-b701-a5445f6f0d88",
+      "name": "إرسال البريد إلى مكتب الرئيس",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        220,
+        860
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "smtpMailpit00001",
+          "name": "Mailpit SMTP (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, message: 'أُرسل البريد إلى مكتب الرئيس، وستعالجه السكرتيرة خلال ثوانٍ.' } }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "9dc1fbb3-3d37-50f1-9bdc-4b048eb11bac",
+      "name": "تأكيد الإرسال",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        860
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🖥️ الواجهة\n- **/webhook/dashboard** بيانات الجدول\n- **/webhook/voice** تحويل الصوت إلى نص عبر Whisper\n- **/webhook/simulate-email** محاكاة بريد يصل لمكتب الرئيس",
         "width": 700,
         "height": 200,
         "color": 7
       },
-      "id": "f07b7efb-cfa1-5d6e-9154-f08e087e2a27",
-      "name": "ملاحظة 10",
+      "id": "c98161f0-b857-5fbb-9555-98b7a50cf2bf",
+      "name": "ملاحظة 13",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
@@ -314,6 +383,28 @@
         [
           {
             "node": "إرسال النص",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "محاكاة بريد وارد": {
+      "main": [
+        [
+          {
+            "node": "إرسال البريد إلى مكتب الرئيس",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "إرسال البريد إلى مكتب الرئيس": {
+      "main": [
+        [
+          {
+            "node": "تأكيد الإرسال",
             "type": "main",
             "index": 0
           }

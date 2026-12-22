@@ -1,0 +1,568 @@
+{
+  "id": "wfInbox000000001",
+  "name": "7. الطلبات الواردة بالبريد (معالجة ذاتية)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 20
+            }
+          ]
+        }
+      },
+      "id": "ef8a9e46-bd0d-5f1f-8170-1336baf30c08",
+      "name": "كل 20 ثانية",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8025/api/v1/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "is:unread to:office@uni.local"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5d57a425-6b3e-57a6-ad12-b29d800d6895",
+      "name": "فحص صندوق الوارد",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// الرسائل الجديدة غير المقروءة المرسلة إلى مكتب الرئيس\nconst msgs = ($input.first().json.messages || []).filter(m => !m.Read);\nreturn msgs.map(m => ({ json: { id: m.ID, from_name: (m.From || {}).Name || '', from_email: ((m.From || {}).Address || '').toLowerCase(), subject: m.Subject || '' } }));"
+      },
+      "id": "d7000dfa-02ff-5b00-a490-0a65fca71316",
+      "name": "رسالة جديدة",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "http://127.0.0.1:8025/api/v1/messages",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ IDs: [$json.id], Read: true }) }}",
+        "options": {}
+      },
+      "id": "7ca8e5d3-02e2-54da-b066-e58451ac8f68",
+      "name": "تعليمها كمقروءة",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        400
+      ],
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://127.0.0.1:8025/api/v1/message/{{ $('رسالة جديدة').first().json.id }}",
+        "options": {}
+      },
+      "id": "4d5539e5-bff5-51a9-b8ab-d88d39d7576e",
+      "name": "قراءة نص الرسالة",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// يجهّز رسالة البريد للنموذج مع تقويم الأيام القادمة\nconst m = $('رسالة جديدة').first().json;\nconst body = String($input.first().json.Text || '').trim().slice(0, 2500);\nconst DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];\nconst now = DateTime.now().setZone('Asia/Damascus');\nconst cal = [];\nfor (let i = 0; i < 14; i++) { const d = now.plus({ days: i }); cal.push(`${DAYS[d.weekday % 7]} ${d.toISODate()}${i === 0 ? ' (اليوم)' : i === 1 ? ' (غداً)' : ''}`); }\nconst prompt = `التقويم:\\n${cal.join('\\n')}\\n\\nمن: ${m.from_name} <${m.from_email}>\\nالموضوع: ${m.subject}\\n\\nنص الرسالة:\\n${body}`;\nreturn [{ json: { ...m, body, prompt, now_iso: now.toISO(), today: now.toISODate() } }];"
+      },
+      "id": "e54c60ce-831f-5456-8024-08f59847e1b0",
+      "name": "تجهيز الرسالة",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "أنت السكرتيرة الافتراضية في مكتب رئيس الجامعة. وصلتك رسالة بريد إلكتروني. حلّلها وأرجع كائن JSON واحداً فقط بالمفاتيح:\nis_meeting_request, sender_name, sender_role, title, duration_min, date, time, date_from, date_to, summary\n\n- is_meeting_request: true إذا كان المرسل يطلب موعداً أو اجتماعاً أو لقاءً مع رئيس الجامعة، وإلا false.\n- sender_name: اسم المرسل كما وقّع الرسالة. sender_role: صفته أو جهته إن ذُكرت.\n- title: موضوع الاجتماع بعبارة قصيرة.\n- duration_min: المدة المطلوبة بالدقائق إن ذُكرت.\n- date و time: اليوم والساعة إن طلب وقتاً محدداً (date بصيغة YYYY-MM-DD من التقويم، و time بصيغة HH:MM بنظام 24 ساعة).\n- date_from و date_to: الفترة المناسبة له إن ذكر فترة (مثل الأسبوع القادم).\n- summary: ملخص الرسالة بجملة واحدة.\n- أي معلومة غير مذكورة قيمتها null."
+            }
+          ]
+        }
+      },
+      "id": "3d3479dd-4ba1-59d3-b74f-c29594a8c9af",
+      "name": "فهم الرسالة",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1320,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "model": "qwen2.5:7b",
+        "options": {
+          "temperature": 0.0,
+          "keepAlive": "60m",
+          "numCtx": 4096,
+          "format": "json"
+        }
+      },
+      "id": "9864e298-726d-5ef9-b5c0-0635856dd51e",
+      "name": "Ollama qwen2.5 (JSON)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        620
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "ollamaLocal00001",
+          "name": "Ollama (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// يتحقق من فهم الرسالة ويجهّز طلب الموعد\nconst m = $('تجهيز الرسالة').first().json;\nconst inp = $input.first().json;\nconst raw = typeof inp.text === 'string' ? inp.text : JSON.stringify(inp.text ?? inp);\nlet x = {}; try { x = JSON.parse(raw); } catch (e) { const g = raw.match(/\\{[\\s\\S]*\\}/); try { x = g ? JSON.parse(g[0]) : {}; } catch (e2) {} }\nconst nn = v => (v === null || v === undefined || String(v).trim() === '' || String(v) === 'null') ? null : String(v).trim();\nconst isDate = d => typeof d === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(d);\nconst now = DateTime.fromISO(m.now_iso, { zone: 'Asia/Damascus' });\nconst txt = m.subject + ' ' + m.body;\nconst isReq = x.is_meeting_request === true || x.is_meeting_request === 'true' || /(موعد|لقاء|اجتماع|مقابلة)/.test(txt);\nlet time = nn(x.time); if (time && !/^\\d{1,2}:\\d{2}$/.test(time)) time = null;\nif (time) { let [h, mi] = time.split(':').map(Number); if (h >= 1 && h <= 7 && !/(صباح|الصبح)/.test(txt)) h += 12; time = String(h).padStart(2, '0') + ':' + String(mi).padStart(2, '0'); }\nconst date = isDate(x.date) ? x.date : null;\nlet minutes = parseInt(x.duration_min, 10);\nif (!(minutes >= 15 && minutes <= 180)) minutes = /(نص|نصف)\\s*ساعة/.test(txt) ? 30 : 60;\nlet from = isDate(x.date_from) ? x.date_from : now.plus({ days: 1 }).toISODate();\nlet to = isDate(x.date_to) ? x.date_to : now.plus({ days: 10 }).toISODate();\nif (date) { from = date; to = date; }\nconst name = nn(x.sender_name) || m.from_name || m.from_email;\nreturn [{ json: { is_request: isReq, message_id: m.id, from_name: name, from_email: m.from_email, role: nn(x.sender_role),\n  subject: m.subject, body: m.body, title: nn(x.title) ? 'لقاء: ' + nn(x.title) : 'لقاء مع ' + name, summary: nn(x.summary),\n  minutes, start: date && time ? `${date}T${time}:00+03:00` : null, from, to, parsed: x } }];"
+      },
+      "id": "a4da7b9f-cb30-591d-94cd-2d997412afb2",
+      "name": "فهم الطلب الوارد",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- المرسل: نجده في جهات الاتصال ببريده، أو نضيفه كجهة خارجية\nWITH ex AS (SELECT id FROM contacts WHERE lower(email) = lower($1) LIMIT 1),\nins AS (\n  INSERT INTO contacts (name, role, email, internal, work_days, work_start, work_end)\n  SELECT $2, COALESCE($3, 'جهة خارجية'), lower($1), false, '{0,1,2,3,4}', '08:30', '16:00'\n  WHERE NOT EXISTS (SELECT 1 FROM ex) RETURNING id)\nSELECT id AS contact_id FROM ex UNION ALL SELECT id FROM ins;",
+        "options": {
+          "queryReplacement": "={{ [ $json.from_email, $json.from_name, $json.role ] }}"
+        }
+      },
+      "id": "3872c9c6-4823-5cba-9aa5-d2f6e8301f13",
+      "name": "تسجيل المرسل",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1860,
+        400
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "-- فحص الوقت المطلوب (إن وُجد) واقتراح أفضل ثلاثة أوقات يتفرغ فيها الجميع حسب تفضيلات الرئيس\nSELECT CASE WHEN $3::timestamptz IS NOT NULL THEN check_meeting($1::int[], $3::timestamptz, $2::int) END AS chk,\n       suggest_slots($1::int[], $2::int, $4::date, $5::date, 3) AS options;",
+        "options": {
+          "queryReplacement": "={{ [ [$json.contact_id], $('فهم الطلب الوارد').item.json.minutes, $('فهم الطلب الوارد').item.json.start, $('فهم الطلب الوارد').item.json.from, $('فهم الطلب الوارد').item.json.to ] }}"
+        }
+      },
+      "id": "e9e39d7c-81d8-5cd5-82e4-d1bba3a475b7",
+      "name": "فحص التوفر واقتراح الأوقات",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2080,
+        400
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// القرار دون تدخل أحد: الوقت المطلوب متاح ويحترم تفضيلات الرئيس ← نحجزه، وإلا ← أنسب وقت متاح\nconst n = $('فهم الطلب الوارد').first().json;\nconst r = $input.first().json;\nconst opts = r.options || [];\nlet d = { book: false, start: null, mode: n.is_request ? 'none' : 'other' };\nif (n.is_request) {\n  const exactOk = n.start && r.chk && r.chk.ok && !(r.chk.warnings || []).length;\n  if (exactOk) d = { book: true, start: n.start, mode: 'exact' };\n  else if (opts.length) d = { book: true, start: opts[0].start, mode: n.start ? 'moved' : 'auto' };\n}\nreturn [{ json: { ...d, chk: r.chk || null, options: opts, people: [$('تسجيل المرسل').first().json.contact_id],\n  title: n.title, minutes: n.minutes, body: n.body } }];"
+      },
+      "id": "5a300567-5f0e-5332-813f-b37edad757c2",
+      "name": "القرار",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2300,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d788058b-c141-4c01-80e8-824f897a5817",
+              "leftValue": "={{ $json.book }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {
+          "looseTypeValidation": true
+        }
+      },
+      "id": "1219104b-e391-5176-9423-7fa1167e3eb7",
+      "name": "هل نحجز؟",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2520,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT book_meeting($1, $2::int[], $3::timestamptz, $4::int, NULL, 'email', $5) AS r;",
+        "options": {
+          "queryReplacement": "={{ [ $json.title, $json.people, $json.start, $json.minutes, $json.body ] }}"
+        }
+      },
+      "id": "ba3a8fc3-8927-5c37-bb03-d3d42d7ada0e",
+      "name": "حجز الموعد وإرسال الدعوة",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2760,
+        280
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// صياغة الرد على المرسل\nconst n = $('فهم الطلب الوارد').first().json;\nconst d = $('القرار').first().json;\nconst b = (($input.first().json || {}).r) || null;\nconst DAYS = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];\nconst dayName = s => { const dt = DateTime.fromISO(s); return `${DAYS[dt.weekday % 7]} ${dt.toFormat('d/M/yyyy')}`; };\nlet status = 'other', reply = '', meeting_id = null;\nif (b && b.ok) {\n  status = 'booked'; meeting_id = b.meeting_id;\n  reply = `تحية طيبة ${n.from_name}،\\n\\nيسرّنا إعلامكم بأنه تم تحديد موعد لكم مع رئيس الجامعة يوم ${dayName(b.day)} من الساعة ${b.hm} إلى ${b.end_hm}، في ${b.location}، بخصوص: ${n.title.replace(/^لقاء: /, '')}.`;\n  if (d.mode === 'moved') reply += `\\nالوقت الذي طلبتموه غير متاح في جدول رئيس الجامعة، فاخترنا لكم أقرب وقت مناسب.`;\n  reply += `\\nستصلكم دعوة رسمية وتذكير قبل الموعد. للتعديل يُرجى الرد على هذه الرسالة.\\n\\nمع التحية،\\nمكتب رئيس الجامعة`;\n} else if (n.is_request) {\n  status = 'proposed';\n  reply = `تحية طيبة ${n.from_name}،\\n\\nاستلمنا طلبكم، ولا يتوفر حالياً وقت مناسب في جدول رئيس الجامعة خلال الفترة المطلوبة. سنتواصل معكم لتحديد موعد قريباً.\\n\\nمع التحية،\\nمكتب رئيس الجامعة`;\n} else {\n  reply = `تحية طيبة ${n.from_name}،\\n\\nاستلمنا رسالتكم «${n.subject}» وأحلناها إلى المختصين في مكتب رئيس الجامعة.\\n\\nمع التحية،\\nمكتب رئيس الجامعة`;\n}\nreturn [{ json: { status, reply, meeting_id, to: n.from_email, subject: 'رد: ' + n.subject, message_id: n.message_id,\n  from_name: n.from_name, from_email: n.from_email, orig_subject: n.subject, body: n.body, parsed: JSON.stringify(n.parsed || {}) } }];"
+      },
+      "id": "dc8992ba-38d6-5791-a06b-63c99fa22657",
+      "name": "صياغة الرد",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2980,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "السكرتيرة الافتراضية - مكتب رئيس الجامعة <office@uni.local>",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ '<div dir=\"rtl\" style=\"font-family:Tahoma;font-size:15px;line-height:1.8\">' + $json.reply.replace(/\\n/g, '<br>') + '</div>' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "5e3710b9-1dbd-52ec-a760-61c20a420bfc",
+      "name": "الرد على المرسل",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        3200,
+        280
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "smtpMailpit00001",
+          "name": "Mailpit SMTP (local)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO inbox_requests (message_id, from_name, from_email, subject, body, parsed, status, meeting_id, reply)\nVALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8::int, $9) ON CONFLICT (message_id) DO NOTHING RETURNING id;",
+        "options": {
+          "queryReplacement": "={{ [ $('صياغة الرد').item.json.message_id, $('صياغة الرد').item.json.from_name, $('صياغة الرد').item.json.from_email, $('صياغة الرد').item.json.orig_subject, $('صياغة الرد').item.json.body, $('صياغة الرد').item.json.parsed, $('صياغة الرد').item.json.status, $('صياغة الرد').item.json.meeting_id, $('صياغة الرد').item.json.reply ] }}"
+        }
+      },
+      "id": "bafc9a11-1bbb-5217-a1d8-80ac64eb41ca",
+      "name": "أرشفة الطلب",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3420,
+        280
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "pgSecretary00001",
+          "name": "Secretary DB (PostgreSQL)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## 📥 السكرتيرة تعمل وحدها\nكل 20 ثانية تفحص بريد مكتب الرئيس. إذا طلب أحدهم موعداً: تفهم الرسالة، وتسجّل المرسل، وتبحث عن **أنسب وقت يحترم تفضيلات الرئيس**، وتحجزه، وترد على المرسل وترسل له الدعوة، **دون أن يتدخل أحد**.",
+        "width": 1100,
+        "height": 200,
+        "color": 3
+      },
+      "id": "ab4a7a91-8f90-578d-aeb3-d33ea0779682",
+      "name": "ملاحظة 17",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -20,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "كل 20 ثانية": {
+      "main": [
+        [
+          {
+            "node": "فحص صندوق الوارد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحص صندوق الوارد": {
+      "main": [
+        [
+          {
+            "node": "رسالة جديدة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "رسالة جديدة": {
+      "main": [
+        [
+          {
+            "node": "تعليمها كمقروءة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تعليمها كمقروءة": {
+      "main": [
+        [
+          {
+            "node": "قراءة نص الرسالة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "قراءة نص الرسالة": {
+      "main": [
+        [
+          {
+            "node": "تجهيز الرسالة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تجهيز الرسالة": {
+      "main": [
+        [
+          {
+            "node": "فهم الرسالة",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فهم الرسالة": {
+      "main": [
+        [
+          {
+            "node": "فهم الطلب الوارد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فهم الطلب الوارد": {
+      "main": [
+        [
+          {
+            "node": "تسجيل المرسل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "تسجيل المرسل": {
+      "main": [
+        [
+          {
+            "node": "فحص التوفر واقتراح الأوقات",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "فحص التوفر واقتراح الأوقات": {
+      "main": [
+        [
+          {
+            "node": "القرار",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "القرار": {
+      "main": [
+        [
+          {
+            "node": "هل نحجز؟",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "حجز الموعد وإرسال الدعوة": {
+      "main": [
+        [
+          {
+            "node": "صياغة الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "صياغة الرد": {
+      "main": [
+        [
+          {
+            "node": "الرد على المرسل",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "الرد على المرسل": {
+      "main": [
+        [
+          {
+            "node": "أرشفة الطلب",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama qwen2.5 (JSON)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "فهم الرسالة",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "هل نحجز؟": {
+      "main": [
+        [
+          {
+            "node": "حجز الموعد وإرسال الدعوة",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "صياغة الرد",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Damascus",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "tags": []
+}

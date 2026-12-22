@@ -18,8 +18,11 @@ Step 'تثبيت N8N'
 if (-not (Get-Command n8n.cmd -ErrorAction SilentlyContinue)) { npm install -g n8n@2.46.7 }
 
 Step 'تنزيل النماذج اللغوية (qwen2.5:7b للفهم، bge-m3 للمتجهات)'
-ollama pull qwen2.5:7b
-ollama pull bge-m3
+$have = (ollama list) -join "`n"
+foreach ($m in 'qwen2.5:7b', 'bge-m3') {
+  # لا نعيد التنزيل إذا نُسخ النموذج يدوياً (قد يكون حجمه عدة GB)
+  if ($have -match [regex]::Escape($m)) { Write-Host "$m موجود مسبقاً" } else { ollama pull $m }
+}
 
 Step 'تنزيل الأدوات: Qdrant و Mailpit و Whisper'
 $T = "$R\tools"
@@ -53,7 +56,7 @@ if ("$exists".Trim() -ne '1') {
   & $psql -U postgres -h localhost -d secretary -c "CREATE EXTENSION IF NOT EXISTS btree_gist;"
   & $psql -U postgres -h localhost -c "ALTER DATABASE secretary SET timezone TO 'Asia/Damascus';"
   $env:PGPASSWORD = 'secretary_pass'
-  foreach ($f in '01_schema.sql', '02_seed.sql', '03_functions.sql', '05_doctor_admin.sql') {
+  foreach ($f in '01_schema.sql', '02_seed.sql', '03_functions.sql') {
     & $psql -U secretary -h localhost -d secretary -q -f "$R\db\$f"
     if ($LASTEXITCODE -ne 0) { throw "فشل تنفيذ $f" }
   }
@@ -72,7 +75,7 @@ Step 'تشغيل الخدمات'
 & "$R\start-all.ps1"
 
 Step 'إنشاء حساب N8N ونشر سير العمل وبناء قاعدة المعرفة'
-$owner = @{ email = 'admin@clinic.local'; firstName = 'Clinic'; lastName = 'Admin'; password = 'Secretary2026!' } | ConvertTo-Json
+$owner = @{ email = 'admin@clinic.local'; firstName = 'Office'; lastName = 'Admin'; password = 'Secretary2026!' } | ConvertTo-Json
 for ($i = 0; $i -lt 40; $i++) {
   try { Invoke-RestMethod -Method Post 'http://localhost:5678/rest/owner/setup' -Body $owner -ContentType 'application/json' | Out-Null; break }
   catch {

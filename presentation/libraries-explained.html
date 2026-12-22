@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شرح المكتبات ببساطة — السكرتيرة الافتراضية الذكية</title>
+<style>
+  :root{--dk:#0E2A47;--pr:#1D5C8F;--mid:#2E7DBA;--gold:#F0A43A;--ink:#1E293B;--gray:#64748B;--ice:#EEF4FA;--ice2:#D6E4F2}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Dubai","Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink);background:#f6f8fb;line-height:1.9;font-size:17.5px}
+  header{background:var(--dk);color:#fff;padding:34px 20px 28px;text-align:center}
+  header h1{margin:0;font-size:31px}
+  header p{margin:8px auto 0;color:#cfe0f2;max-width:640px}
+  main{max-width:900px;margin:0 auto;padding:22px 16px 60px}
+  section{background:#fff;border:1px solid var(--ice2);border-radius:16px;padding:20px 24px;margin-bottom:22px}
+  h2{margin:0 0 8px;color:var(--dk);font-size:25px}
+  h3{margin:0;color:var(--dk);font-size:21px}
+  .intro p{margin:8px 0}
+  .big{background:var(--ice);border-right:5px solid var(--gold);border-radius:10px;padding:12px 16px;margin:12px 0;font-weight:600}
+  .lib{border:1px solid var(--ice2);border-radius:14px;padding:16px 18px;margin:14px 0;background:#fff}
+  .lib .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .lib .name{direction:ltr;unicode-bidi:isolate;font-family:Consolas,monospace;font-size:15px;background:var(--dk);color:#fff;border-radius:8px;padding:2px 10px}
+  .lib .like{background:var(--gold);color:var(--dk);font-weight:700;font-size:14px;border-radius:999px;padding:2px 12px}
+  .lib p{margin:8px 0 0}
+  .lib .row{display:flex;gap:10px;margin-top:8px;align-items:baseline}
+  .lib .row b{flex:none;width:92px;color:var(--pr)}
+  .say{margin-top:10px;background:var(--ice);border-radius:10px;padding:8px 12px;font-size:16.5px}
+  .say::before{content:"قولوا للجنة: ";font-weight:700;color:var(--dk)}
+  .ltr{direction:ltr;unicode-bidi:isolate;font-family:Consolas,monospace;font-size:15px;background:var(--ice);padding:0 6px;border-radius:5px}
+  .flow{display:grid;gap:8px;margin-top:10px}
+  .flow div{display:flex;gap:12px;align-items:baseline;background:var(--ice);border-radius:10px;padding:8px 12px}
+  .flow .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--pr);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px}
+  table{width:100%;border-collapse:collapse;font-size:16px;margin-top:8px}
+  th,td{border:1px solid var(--ice2);padding:8px 10px;text-align:right;vertical-align:top}
+  th{background:var(--pr);color:#fff}
+  td:first-child{font-weight:700;color:var(--dk);background:var(--ice);white-space:nowrap}
+  nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+  nav a{background:#fff;border:1px solid var(--ice2);border-radius:999px;padding:4px 14px;color:var(--pr);text-decoration:none;font-size:15.5px}
+  @media print{body{background:#fff}.lib,section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <h1>شرح المكتبات ببساطة</h1>
+  <p>لمن لا يعرف شيئاً عن البرمجة: ما هي المكتبة، وما المكتبات التي يعتمد عليها مشروع «السكرتيرة الافتراضية الذكية»، وماذا تفعل كل واحدة</p>
+</header>
+<main>
+
+<nav>
+  <a href="#what">ما هي المكتبة؟</a>
+  <a href="#n8n">مكتبات N8N</a>
+  <a href="#ai">مكتبات الذكاء الاصطناعي</a>
+  <a href="#tools">البرامج والنماذج</a>
+  <a href="#browser">أدوات المتصفح</a>
+  <a href="#python">بايثون</a>
+  <a href="#story">قصة طلب واحد</a>
+  <a href="#words">قاموس الكلمات</a>
+</nav>
+
+<!-- ============================================================ -->
+<section id="what" class="intro">
+<h2>أولاً: ما هي «المكتبة»؟</h2>
+<p>تخيّل أنك تريد بناء بيت. لن تصنع المسامير والمطرقة والمنشار بنفسك، بل تشتريها جاهزة وتستخدمها. <b>المكتبة البرمجية</b> هي بالضبط هذا: <b>صندوق أدوات جاهز</b> كتبه مبرمجون آخرون، نستخدمه بدل أن نكتب كل شيء من الصفر.</p>
+<p>مثلاً: إرسال بريد إلكتروني يحتاج مئات الأسطر من الكود. لكن مكتبة اسمها <span class="ltr">nodemailer</span> تفعل ذلك كله، ونحن فقط نقول لها: «أرسلي هذه الرسالة إلى هذا العنوان».</p>
+<div class="big">في مشروعنا لم نكتب أغلب المكتبات بأيدينا مباشرة. نحن نستخدم <b>N8N</b>، وكل «عقدة» (خطوة) في N8N تعمل في داخلها بمكتبة معينة. نحن نختار العقدة ونضبطها، والمكتبة تقوم بالعمل.</div>
+<p>N8N نفسه مكتوب بلغة <b>JavaScript</b> ويعمل على برنامج اسمه <b>Node.js</b>، ولهذا معظم المكتبات في المشروع هي مكتبات JavaScript.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="n8n">
+<h2>ثانياً: المكتبات التي تعمل داخل عقد N8N</h2>
+
+<div class="lib"><div class="top"><span class="name">Express.js</span><span class="like">موظف الاستقبال على الباب</span></div>
+<p>يستقبل الطلبات التي تصل من الإنترنت أو من الواجهة، ويعيد الرد إليها.</p>
+<div class="row"><b>في مشروعنا</b><span>تحت عقدتي <b>Webhook</b> (استقبال الطلب) و<b>Respond to Webhook</b> (إرسال الرد).</span></div>
+<div class="row"><b>يدخل</b><span>أمر من الواجهة: «نظّمي اجتماعاً مع عميد الهندسة…»</span></div>
+<div class="row"><b>يخرج</b><span>الطلب نفسه مرتّباً كبيانات يفهمها N8N، وبعد المعالجة يعيد الرد للواجهة.</span></div>
+<div class="say">Express.js هي المكتبة التي يستقبل بها N8N الطلبات ويرد عليها عبر الإنترنت (بروتوكول HTTP).</div></div>
+
+<div class="lib"><div class="top"><span class="name">pg-promise</span><span class="like">المترجم بين N8N وقاعدة البيانات</span></div>
+<p>قاعدة البيانات PostgreSQL تتكلم لغة اسمها <b>SQL</b>. هذه المكتبة تحمل الأوامر من N8N إلى قاعدة البيانات وتعيد النتائج.</p>
+<div class="row"><b>في مشروعنا</b><span>تحت كل عقدة <b>Postgres</b>: جلب جهات الاتصال، البحث عن وقت مشترك، حجز الاجتماع، التفضيلات، المهام، البريد الصادر…</span></div>
+<div class="row"><b>يدخل</b><span>أمر مثل: «هات اجتماعات الرئيس اليوم»</span></div>
+<div class="row"><b>يخرج</b><span>قائمة الاجتماعات: الموضوع، المشاركون، الساعة.</span></div>
+<div class="say">pg-promise هي المكتبة التي يتصل بها N8N بقاعدة البيانات PostgreSQL وينفّذ استعلامات SQL.</div></div>
+
+<div class="lib"><div class="top"><span class="name">Luxon</span><span class="like">التقويم والساعة</span></div>
+<p>مكتبة للتعامل مع التواريخ والأوقات: ما تاريخ «الأحد القادم»؟ كم الساعة الآن في دمشق؟ ما الوقت بعد ساعتين؟</p>
+<div class="row"><b>في مشروعنا</b><span>داخل عقد <b>Code</b> التي كتبناها: نبني بها تقويم الأيام القادمة، ونفهم «الأسبوع القادم»، ونحسب وقت التذكير.</span></div>
+<div class="row"><b>يدخل</b><span>«اليوم + 6 أيام»</span></div>
+<div class="row"><b>يخرج</b><span>«الأحد 15/11/2026»</span></div>
+<div class="say">استخدمنا Luxon لحساب التواريخ بدقة حسب توقيت دمشق، لأن النماذج اللغوية تخطئ في حساب الأيام.</div></div>
+
+<div class="lib"><div class="top"><span class="name">pdf.js (pdfjs-dist)</span><span class="like">قارئ الأوراق</span></div>
+<p>مكتبة تفتح ملف PDF وتستخرج الكلام المكتوب فيه.</p>
+<div class="row"><b>في مشروعنا</b><span>تحت عقدة <b>Extract From File</b> في سير عمل قراءة الأوراق.</span></div>
+<div class="row"><b>يدخل</b><span>ملف PDF (مثلاً كتاب رسمي من جامعة أخرى)</span></div>
+<div class="row"><b>يخرج</b><span>نص الورقة. والعربية تخرج منه معكوسة، فأضفنا كوداً يصححها.</span></div>
+<div class="say">pdf.js هي المكتبة التي نستخرج بها النص من ملفات PDF، وأضفنا خطوة لتصحيح ترتيب الحروف العربية.</div></div>
+
+<div class="lib"><div class="top"><span class="name">axios</span><span class="like">ساعي الطلبات</span></div>
+<p>إذا كان Express يستقبل الطلبات، فـ axios <b>يرسلها</b> إلى برامج أخرى.</p>
+<div class="row"><b>في مشروعنا</b><span>تحت عقدة <b>HTTP Request</b>: يقرأ البريد الوارد إلى مكتب الرئيس، ويرسل التسجيل الصوتي إلى Whisper، ويطلب من Qdrant حذف المعرفة القديمة.</span></div>
+<div class="row"><b>يدخل</b><span>ملف صوتي</span></div>
+<div class="row"><b>يخرج</b><span>رد Whisper: الكلام مكتوباً.</span></div>
+<div class="say">axios هي المكتبة التي يرسل بها N8N طلبات لبرامج أخرى، مثل إرسال الصوت إلى Whisper.</div></div>
+
+<div class="lib"><div class="top"><span class="name">nodemailer</span><span class="like">ساعي البريد</span></div>
+<p>مكتبة ترسل رسائل البريد الإلكتروني.</p>
+<div class="row"><b>في مشروعنا</b><span>تحت عقدة <b>Send Email</b>: دعوات الاجتماعات، والتعديلات والاعتذارات، والتذكيرات، والرد على طلبات المواعيد، وإيجاز الصباح للرئيس، وإرسال الأوراق للجهات مع المرفق.</span></div>
+<div class="row"><b>يدخل</b><span>نص الرسالة + عنوان المستلم + الملف المرفق</span></div>
+<div class="row"><b>يخرج</b><span>رسالة تصل إلى صندوق البريد.</span></div>
+<div class="say">nodemailer هي المكتبة التي نرسل بها الدعوات والتذكيرات والردود والأوراق بالبريد.</div></div>
+
+<div class="lib"><div class="top"><span class="name">cron</span><span class="like">المنبّه</span></div>
+<p>مكتبة تشغّل شيئاً في وقت محدد أو كل فترة، مثل المنبّه.</p>
+<div class="row"><b>في مشروعنا</b><span>تحت عقدة <b>Schedule Trigger</b>: كل 20 ثانية نقرأ البريد الوارد، وكل دقيقة نرسل البريد المستحق، وكل صباح الساعة 7:30 نرسل الإيجاز للرئيس.</span></div>
+<div class="row"><b>يدخل</b><span>الوقت (كل 20 ثانية / كل دقيقة / 7:30)</span></div>
+<div class="row"><b>يخرج</b><span>إشارة «ابدأ» لسير العمل.</span></div>
+<div class="say">cron هو المؤقت الذي يجعل السكرتيرة تعمل وحدها: تقرأ البريد وترسل دون أن يضغط أحد أي زر.</div></div>
+
+<p>وهناك عقد لا تحتاج مكتبة خارجية لأنها جزء من N8N نفسه: <b>Switch</b> (يوجّه الطلب لفرعه حسب النية)، و<b>IF</b> (نعم أم لا)، و<b>Filter</b> (يمرر المناسب فقط)، و<b>Merge</b> (يجمع فرعين)، و<b>Code</b> (نكتب فيه كود JavaScript بأنفسنا).</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="ai">
+<h2>ثالثاً: مكتبات الذكاء الاصطناعي (عائلة LangChain)</h2>
+<p><b>LangChain</b> مكتبة مشهورة جداً للعمل مع النماذج اللغوية، ولها نسختان: واحدة لبايثون وواحدة لـ JavaScript. عقد الذكاء الاصطناعي في N8N مبنية على نسخة JavaScript، واسمها <span class="ltr">LangChain.js</span>. وهي مقسمة إلى قطع، كل قطعة لعمل معين:</p>
+
+<div class="lib"><div class="top"><span class="name">@langchain/core</span><span class="like">كاتب الرسالة للنموذج</span></div>
+<p>يجهّز «الرسالة» التي نرسلها للنموذج اللغوي: التعليمات (ما المطلوب منك، وبأي شكل تجيب) + طلب المستخدم.</p>
+<div class="row"><b>في مشروعنا</b><span>تحت عقدة <b>Basic LLM Chain</b> (فهم الطلب، توليد الإجابة، تصنيف الورقة).</span></div>
+<div class="row"><b>يدخل</b><span>التعليمات + «احجزي لأحمد…»</span></div>
+<div class="row"><b>يخرج</b><span>رد النموذج.</span></div>
+<div class="say">@langchain/core تبني الموجّه (التعليمات + الطلب) وترسله للنموذج وتستلم الرد.</div></div>
+
+<div class="lib"><div class="top"><span class="name">@langchain/ollama</span><span class="like">الوصلة إلى العقل</span></div>
+<p>توصل N8N ببرنامج Ollama الذي يشغّل النموذج اللغوي على الجهاز. لها استخدامان: <b>المحادثة</b> مع النموذج، و<b>التضمين</b> (تحويل النص إلى أرقام، انظر القاموس في الأسفل).</p>
+<div class="row"><b>في مشروعنا</b><span>تحت عقدتي <b>Ollama Chat Model</b> (النموذج qwen2.5) و<b>Embeddings Ollama</b> (النموذج bge-m3).</span></div>
+<div class="row"><b>يدخل</b><span>«نظّمي اجتماعاً مع عميد الهندسة وعميدة الطب لمدة ساعة الأسبوع القادم»</span></div>
+<div class="row"><b>يخرج</b><span>النية: تنظيم اجتماع · المشاركون: 2، 3 · المدة: 60 دقيقة · الفترة: الأسبوع القادم</span></div>
+<div class="say">@langchain/ollama هي المكتبة التي يتصل بها N8N بالنموذج اللغوي المحلي عبر Ollama.</div></div>
+
+<div class="lib"><div class="top"><span class="name">@langchain/qdrant</span><span class="like">أمين المكتبة الذي يبحث بالمعنى</span></div>
+<p>توصل N8N بقاعدة المتجهات Qdrant: تخزّن فيها معلومات مكتب الرئيس وجهات الاتصال، وتبحث فيها عن أقرب معلومة لمعنى السؤال، حتى لو اختلفت الكلمات. تعمل معها مكتبة <span class="ltr">@qdrant/js-client-rest</span> التي تتكلم مع Qdrant مباشرة.</p>
+<div class="row"><b>في مشروعنا</b><span>تحت عقدة <b>Qdrant Vector Store</b>: الإجابة عن الأسئلة، ومعرفة قواعد توجيه الأوراق.</span></div>
+<div class="row"><b>يدخل</b><span>«كيف يطلب أحد موعداً مع رئيس الجامعة؟»</span></div>
+<div class="row"><b>يخرج</b><span>المقطع: «تُرسل طلبات المواعيد إلى office@uni.local وتعالجها السكرتيرة تلقائياً…»</span></div>
+<div class="say">@langchain/qdrant نخزّن بها المعرفة ونسترجع منها الأقرب لمعنى السؤال، وهذا أساس تقنية RAG.</div></div>
+
+<div class="lib"><div class="top"><span class="name">@langchain/textsplitters</span><span class="like">المقص</span></div>
+<p>يقطّع النصوص الطويلة إلى مقاطع صغيرة، لأن البحث بالمعنى يعمل أفضل على مقاطع قصيرة.</p>
+<div class="row"><b>في مشروعنا</b><span>تحت عقدة <b>Text Splitter</b> في سير عمل بناء قاعدة المعرفة.</span></div>
+<div class="row"><b>يدخل</b><span>ملف معلومات المكتب كاملاً</span></div>
+<div class="row"><b>يخرج</b><span>مقاطع: «طلب موعد مع الرئيس»، «المجالس»، «التقويم الأكاديمي»…</span></div>
+<div class="say">نقسّم معلومات المكتب إلى مقاطع قبل تخزينها حتى يكون الاسترجاع دقيقاً.</div></div>
+</section>
+
+<!-- ============================================================ -->
+<section id="tools">
+<h2>رابعاً: البرامج والنماذج (ليست مكتبات، لكنها الأدوات الكبيرة)</h2>
+<table>
+<tr><th>الاسم</th><th>ما هو ببساطة</th><th>دوره في مشروعنا</th></tr>
+<tr><td>N8N</td><td>برنامج لبناء «سير عمل» من خطوات متصلة، مثل خط إنتاج في مصنع</td><td>العقل المنظّم: يستقبل الطلب ويمرره على الخطوات بالترتيب</td></tr>
+<tr><td>Ollama</td><td>برنامج يشغّل النماذج اللغوية على الحاسوب نفسه دون إنترنت (يعتمد في داخله على محرك اسمه llama.cpp)</td><td>تشغيل النموذجين التاليين</td></tr>
+<tr><td>qwen2.5:7b</td><td>نموذج لغوي (ذكاء اصطناعي يفهم الكلام ويكتبه)، فيه 7.6 مليار «معامل»، ومضغوط ليعمل على حاسوب عادي</td><td>يفهم الأمر والبريد الوارد ويستخرج منهما المعلومات، ويصيغ الإجابات، ويصنّف الأوراق</td></tr>
+<tr><td>bge-m3</td><td>نموذج صغير متخصص بتحويل النص إلى أرقام تمثّل معناه (1024 رقماً لكل نص)، ويفهم العربية</td><td>تحويل معلومات المكتب والأسئلة إلى أرقام للبحث بالمعنى</td></tr>
+<tr><td>Qdrant</td><td>قاعدة بيانات خاصة بالأرقام التي تمثل المعنى (المتجهات)</td><td>تخزين معرفة المكتب والبحث فيها</td></tr>
+<tr><td>PostgreSQL</td><td>قاعدة بيانات عادية: جداول مثل جداول Excel لكن أقوى وأكثر أماناً</td><td>تخزين جهات الاتصال والاجتماعات والتفضيلات والمهام والبريد والأوراق، واختيار الوقت الأنسب، ومنع اجتماعين لنفس الشخص بنفس الوقت</td></tr>
+<tr><td>whisper.cpp</td><td>نسخة من نموذج Whisper (من شركة OpenAI) لتحويل الكلام إلى نص، تعمل محلياً</td><td>تحويل التسجيل الصوتي إلى كلام مكتوب</td></tr>
+<tr><td>Mailpit</td><td>صندوق بريد تجريبي على الجهاز نفسه</td><td>نرى فيه الدعوات والردود المرسلة، ومنه تقرأ السكرتيرة طلبات المواعيد الواردة</td></tr>
+</table>
+</section>
+
+<!-- ============================================================ -->
+<section id="browser">
+<h2>خامساً: أدوات المتصفح في الواجهة</h2>
+<p>الواجهة صفحة ويب واحدة، ولم نستخدم فيها مكتبات خارجية. استخدمنا أدوات موجودة أصلاً في كل متصفح:</p>
+<table>
+<tr><th>الأداة</th><th>عملها</th></tr>
+<tr><td class="ltr">fetch</td><td>ترسل الطلب من الواجهة إلى N8N وتستلم الرد</td></tr>
+<tr><td class="ltr">MediaRecorder</td><td>تسجّل الصوت من الميكروفون</td></tr>
+<tr><td class="ltr">OfflineAudioContext</td><td>تحوّل التسجيل إلى ملف WAV بالجودة التي يحتاجها Whisper</td></tr>
+<tr><td class="ltr">FormData</td><td>ترفع الملفات (الأوراق والصوت)</td></tr>
+</table>
+</section>
+
+<!-- ============================================================ -->
+<section id="python">
+<h2>سادساً: ماذا عن بايثون؟</h2>
+<div class="big">قلب النظام ليس بايثون، لأن شرط المشروع أن يُبنى على N8N، وN8N يعمل بلغة JavaScript. لكن مكتبة LangChain التي يستخدمها N8N هي نفسها LangChain المعروفة في بايثون، بالمفاهيم نفسها.</div>
+<p>استخدمنا بايثون في سكربتات مساعدة فقط، وبمكتبات تأتي مع بايثون نفسه:</p>
+<table>
+<tr><th>المكتبة</th><th>عملها في سكربتاتنا</th></tr>
+<tr><td class="ltr">json</td><td>قراءة وكتابة ملفات سير العمل (بصيغة JSON)</td></tr>
+<tr><td class="ltr">uuid</td><td>توليد رقم تعريف فريد لكل عقدة</td></tr>
+<tr><td class="ltr">urllib</td><td>التحدث مع N8N لرفع سير العمل وتفعيله، وإرسال طلبات الاختبار</td></tr>
+<tr><td class="ltr">subprocess</td><td>تشغيل أوامر N8N من داخل السكربت</td></tr>
+<tr><td class="ltr">playwright</td><td>فتح المتصفح آلياً والتقاط صور الواجهة للعرض</td></tr>
+</table>
+<p>ولو سُئلتم: «ما المقابل لو كتبتموه ببايثون؟»: <span class="ltr">langchain-ollama</span> للنموذج، <span class="ltr">qdrant-client</span> لقاعدة المتجهات، <span class="ltr">psycopg2</span> لـ PostgreSQL، <span class="ltr">pdfplumber</span> لقراءة PDF، <span class="ltr">faster-whisper</span> للصوت، <span class="ltr">smtplib</span> للبريد، <span class="ltr">APScheduler</span> للمؤقت، <span class="ltr">FastAPI</span> لاستقبال الطلبات.</p>
+</section>
+
+<!-- ============================================================ -->
+<section id="story">
+<h2>سابعاً: قصة طلب واحد، ومن يعمل في كل خطوة</h2>
+<p>الرئيس يكتب أو يقول: «نظّمي اجتماعاً مع عميد الهندسة وعميدة الطب لمدة ساعة»</p>
+<div class="flow">
+<div><span class="n">1</span><span><b>fetch</b> (في المتصفح) يرسل الجملة إلى N8N، و<b>Express.js</b> يستقبلها.</span></div>
+<div><span class="n">2</span><span><b>pg-promise</b> يجلب جهات الاتصال وتفضيلات الرئيس من PostgreSQL.</span></div>
+<div><span class="n">3</span><span><b>Luxon</b> يجهّز تقويم الأيام القادمة: «الأحد = 27/12».</span></div>
+<div><span class="n">4</span><span><b>@langchain/core</b> يكتب الرسالة للنموذج، و<b>@langchain/ollama</b> يوصلها إلى <b>qwen2.5</b>، فيفهم: تنظيم اجتماع · عميد الهندسة وعميدة الطب · 60 دقيقة.</span></div>
+<div><span class="n">5</span><span>كودنا (عقدة Code) يتأكد من الفهم ويحوّل الأسماء إلى أرقام المشاركين.</span></div>
+<div><span class="n">6</span><span><b>pg-promise</b> يطلب من PostgreSQL أفضل الأوقات التي يتفرغ فيها الثلاثة وتوافق تفضيلات الرئيس، ثم يحجز الأعلى ويضع الدعوات في البريد الصادر.</span></div>
+<div><span class="n">7</span><span><b>Express.js</b> يعيد للرئيس: تم الحجز يوم كذا، ولماذا هذا الوقت، وبديلين.</span></div>
+<div><span class="n">8</span><span>خلال دقيقة، <b>cron</b> ينبّه N8N، و<b>nodemailer</b> يرسل الدعوات للعميدين، ثم التذكير قبل الاجتماع.</span></div>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section id="words">
+<h2>قاموس الكلمات</h2>
+<table>
+<tr><th>الكلمة</th><th>معناها ببساطة</th></tr>
+<tr><td>مكتبة (Library)</td><td>صندوق أدوات برمجية جاهز نستخدمه بدل كتابة كل شيء من الصفر</td></tr>
+<tr><td>JavaScript</td><td>لغة برمجة، مكتوب بها N8N وواجهة مشروعنا</td></tr>
+<tr><td>Node.js</td><td>البرنامج الذي يشغّل كود JavaScript على الحاسوب (لا في المتصفح فقط)</td></tr>
+<tr><td>عقدة (Node)</td><td>خطوة واحدة في سير العمل داخل N8N</td></tr>
+<tr><td>HTTP / طلب</td><td>طريقة تبادل الرسائل بين البرامج عبر الشبكة، مثل ما يفعله المتصفح مع المواقع</td></tr>
+<tr><td>JSON</td><td>طريقة لكتابة البيانات مرتبة: اسم وقيمة، مثل «المدة: 60»</td></tr>
+<tr><td>SQL</td><td>اللغة التي نسأل بها قاعدة البيانات ونخزن فيها</td></tr>
+<tr><td>نموذج لغوي (LLM)</td><td>برنامج ذكاء اصطناعي تدرّب على كمية ضخمة من النصوص، فصار يفهم الكلام ويكتبه</td></tr>
+<tr><td>موجّه (Prompt)</td><td>الرسالة التي نرسلها للنموذج: التعليمات + الطلب</td></tr>
+<tr><td>تضمين (Embedding)</td><td>تحويل النص إلى قائمة أرقام تمثّل معناه؛ النصوص المتشابهة بالمعنى تصبح أرقامها متقاربة</td></tr>
+<tr><td>متجه (Vector)</td><td>هذه القائمة من الأرقام (عندنا 1024 رقماً لكل نص)</td></tr>
+<tr><td>RAG</td><td>قبل أن يجيب النموذج، نبحث له عن المعلومة الصحيحة من معرفة المكتب ونعطيه إياها، فيجيب منها ولا يخترع</td></tr>
+</table>
+</section>
+
+</main>
+</body>
+</html>
